@@ -1,5 +1,5 @@
 import { FOODS, RECIPES } from './food-data.js';
-import { isoDay, validDay } from './journal.js';
+import { isoDay, validDay } from './journal.js?v=1.2.0';
 export const WELLNESS_KEY = 'forma-local-wellness-v1';
 import { slots, bans, eligible, preferences, dailyMenu } from './menu.js';
 import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js';

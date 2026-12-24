@@ -1,6 +1,6 @@
 import { guide } from './technique.js';
 import { report, weekEnd, energy, weightAt, workoutEnergy, isStrength, sessionPlan } from './training.js';
-import { offsetDay } from './journal.js';
+import { offsetDay } from './journal.js?v=1.2.0';
 import { EXERCISES, BY_ID, TYPES, INTENSITIES } from './exercises.js';
 import {
   KEY,
@@ -14,8 +14,8 @@ import {
   removeWorkout,
   summarize,
   validDay,
-} from './journal.js';
-import { createWellness } from './wellness.js';
+} from './journal.js?v=1.2.0';
+import { createWellness } from './wellness.js?v=1.2.0';
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
   String(s ?? '').replace(

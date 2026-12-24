@@ -1,5 +1,5 @@
 import { BY_ID } from './exercises.js';
-import { offsetDay } from './journal.js';
+import { offsetDay } from './journal.js?v=1.2.0';
 
 // Приближения по видам активности из Adult Compendium 2024.
 // Три уровня нагрузки условны. Для статики используем аналогичные движения.
