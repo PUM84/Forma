@@ -1,38 +1,93 @@
 <!doctype html>
 <html lang="ru" data-theme="light">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="FORMA: тренировки, рацион и динамика веса. Локальный режим.">
-<meta name="theme-color" content="#19392d">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>FORMA | Тренировки, питание, вес</title>
-<link rel="stylesheet" href="./styles.css">
-<link rel="stylesheet" href="./redesign.css">
-<link rel="icon" href="./favicon.svg" type="image/svg+xml">
-</head>
-<body>
-<a class="skip" href="#main">К содержанию</a>
-<div class="layout">
-<aside class="sidebar">
- <a href="./" class="brand" aria-label="FORMA, главная"><span class="mark">F</span><span>FORMA<small>HEALTH JOURNAL</small></span></a>
- <nav aria-label="Разделы">
-  <button data-nav="journal" aria-current="page"><span class="nav-icon">◫</span>Журнал</button>
-  <button data-nav="history"><span class="nav-icon">↻</span>История</button>
-  <button data-nav="catalog"><span class="nav-icon">▤</span>Упражнения</button>
-  <button data-nav="food"><span class="nav-icon">◉</span>Питание</button>
-  <button data-nav="weight"><span class="nav-icon">↗</span>Вес</button>
-  <button data-nav="profile"><span class="nav-icon">◎</span>Профиль</button>
- </nav>
- <div class="side-bottom"><div class="privacy"><span class="dot"></span><strong>Локальный режим</strong><p>Данные хранятся только в этом браузере.</p></div><button id="theme" class="ghost">Тёмная тема</button></div>
-</aside>
-<main id="main">
- <header class="top"><div><p class="eyebrow">FORMA</p><p id="today" class="today"></p></div><span class="demo">ЛОКАЛЬНЫЙ РЕЖИМ</span></header>
- <section id="view" aria-label="Содержимое"></section>
- <footer><span>FORMA · Дневник здоровья</span><span><span class="footer-links"><a href="https://t.me/mihalev_sa" target="_blank" rel="noopener noreferrer">Telegram</a><a href="mailto:sm.mailbox@yandex.ru">Email</a></span></span></footer>
-</main>
-</div>
-<dialog id="detail"><div id="detail-content"></div><button id="close-detail" class="secondary wide">Закрыть</button></dialog>
-<div id="status" role="status" aria-live="polite"></div>
-<script type="module" src="./app.js"></script>
-</body></html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="FORMA: тренировки, рацион и динамика веса. Локальный режим." />
+    <meta name="theme-color" content="#78122b" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>FORMA | Тренировки, питание, вес</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./redesign.css" />
+    <link rel="icon" href="./favicon.svg?v=12" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main">К содержанию</a>
+    <div class="layout">
+      <aside class="sidebar">
+        <a href="./" class="brand" aria-label="FORMA, главная"
+          ><img class="mark" src="./favicon.svg?v=12" alt="" /><span
+            >FORMA<small>ДНЕВНИК АКТИВНОСТИ</small></span
+          ></a
+        >
+        <nav aria-label="Разделы">
+          <button data-nav="journal" aria-current="page">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h16v16H4z M8 8h8M8 12h5M8 16h3" /></svg
+            >Журнал
+          </button>
+          <button data-nav="history">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" /></svg
+            >История
+          </button>
+          <button data-nav="catalog">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 8v8M6 5v14M18 5v14M21 8v8M6 12h12" /></svg
+            >Упражнения
+          </button>
+          <button data-nav="food">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 3v6q3 5 6 0V3M7 3v18M19 21V3q-5 4-4 11h4" /></svg
+            >Питание
+          </button>
+          <button data-nav="weight">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M7 9q5-4 10 0M12 12l2-4" /></svg
+            >Вес
+          </button>
+          <button data-nav="profile">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0" /></svg
+            >Профиль
+          </button>
+        </nav>
+        <div class="side-bottom">
+          <div class="privacy">
+            <strong>Локальный режим</strong>
+            <p>Данные хранятся только в этом браузере.</p>
+          </div>
+          <button id="theme" class="ghost">Тёмная тема</button>
+        </div>
+      </aside>
+      <main id="main">
+        <header class="top">
+          <div>
+            <p class="eyebrow">FORMA / 1.2</p>
+            <p id="today" class="today"></p>
+          </div>
+          <span class="demo">НА УСТРОЙСТВЕ</span>
+        </header>
+        <section id="view" aria-label="Содержимое"></section>
+        <footer>
+          <span>FORMA · Дневник здоровья</span
+          ><span
+            ><span class="footer-links"
+              ><a href="https://t.me/mihalev_sa" target="_blank" rel="noopener noreferrer">Telegram</a
+              ><a href="mailto:sm.mailbox@yandex.ru">Email</a></span
+            ></span
+          >
+        </footer>
+      </main>
+    </div>
+    <dialog id="detail">
+      <div id="detail-content"></div>
+      <button id="close-detail" class="secondary wide">Закрыть</button>
+    </dialog>
+    <div id="status" role="status" aria-live="polite"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

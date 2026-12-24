@@ -1,0 +1,52 @@
+import { FOODS, RECIPES } from './food-data.js';
+export const slots = { breakfast: 'Завтрак', lunch: 'Обед', dinner: 'Ужин', snack: 'Перекус' };
+export const bans = {
+  'Мясо и птица': 'chicken turkey lean_beef pork chicken_liver',
+  Рыба: 'salmon cod tuna pollock hake mackerel',
+  Морепродукты: 'shrimp',
+  Яйца: 'egg',
+  'Молочные продукты':
+    'cottage_5 yogurt greek_yogurt kefir milk cheese feta cottage_0 sour_cream ricotta mozzarella',
+  Орехи: 'nuts granola',
+  Арахис: 'peanut_butter granola',
+  Соя: 'tofu',
+  Кунжут: 'hummus',
+  'Злаки с глютеном и овёс': 'oats bulgur pasta bread couscous semolina flour barley rye_bread granola',
+};
+export function eligible(prefs) {
+  if (!prefs) return [];
+  const excluded = new Set([...prefs.excluded, ...prefs.groups.flatMap((g) => bans[g]?.split(' ') || [])]);
+  return RECIPES.filter((r) => Object.keys(r.items).every((id) => !excluded.has(id)));
+}
+export function preferences(groups, excluded, favorites) {
+  const ids = FOODS.map((f) => f.id);
+  return {
+    groups: groups.filter((g) => Object.hasOwn(bans, g)),
+    excluded: excluded.filter((id) => ids.includes(id)),
+    favorites: favorites.filter((id) => ids.includes(id) && !excluded.includes(id)),
+  };
+}
+export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0) {
+  const all = eligible(prefs);
+  const ordinal = Date.parse(day + 'T00:00:00Z') / 86400000;
+  const portions = { breakfast: 0.25, lunch: 0.35, dinner: 0.28, snack: 0.12 };
+  return Object.entries(portions).map(([slot, part]) => {
+    const budget = target * part;
+    const pool = all
+      .filter((r) => r.slot === slot)
+      .map((r) => {
+        const n = nutrition(r.id);
+        const fit = budget ? Math.abs(Math.log(n.kcal / budget)) : 0;
+        // Сравниваем долю белка, чтобы размер блюда не давал преимуществ.
+        const fraction = (n.p * 4) / n.kcal;
+        const proteinGap = Math.abs(fraction - (goal === 'gain' ? 0.23 : goal === 'loss' ? 0.21 : 0.18));
+        const liked = Object.keys(r.items).filter((k) => prefs.favorites.includes(k)).length;
+        return { r, n, score: fit + proteinGap * 3 - liked * 0.45 };
+      })
+      .sort((a, b) => a.score - b.score);
+    if (!pool.length) return { slot };
+    const item = pool[(ordinal + shift) % Math.min(10, pool.length)];
+    const count = budget ? Math.min(2, Math.max(0.5, Math.round((10 * budget) / item.n.kcal) / 10)) : 1;
+    return { slot, recipe: item.r, count, macros: nutrition(item.r.id, count) };
+  });
+}

@@ -1,29 +1,513 @@
-import {FOODS,RECIPES} from './food-data.js';
-import {isoDay,validDay} from './journal.js';
-export const WELLNESS_KEY='forma-local-wellness-v1';
-const slots={breakfast:'Завтрак',lunch:'Обед',dinner:'Ужин',snack:'Перекус'};
-const foodMap=new Map(FOODS.map(f=>[f.id,f]));
-const recipes=new Map(RECIPES.map(r=>[r.id,r]));
-const keys=['kcal','p','f','c'];
-const zero=()=>({kcal:0,p:0,f:0,c:0});
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=v=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(v);
-const num=(v,min,max)=>{const n=Number(v);if(v==null||String(v).trim()===''||!Number.isFinite(n)||n<min||n>max)throw Error('Проверь введённые числа');return n};
-const day=(v,today)=>{if(!validDay(v,today))throw Error('Проверь дату');return v};
-const initial=()=>({version:1,profile:{name:'',height:'',age:'',kcal:''},weights:[],meals:[]});
-export function recipeNutrition(id,portions=1){const r=recipes.get(id);if(!r)throw Error('Блюдо не найдено');const n=num(portions,.1,10),out=zero();for(const [id,g] of Object.entries(r.items)){const f=foodMap.get(id);if(!f)throw Error('Нет данных о продукте');for(const k of keys)out[k]+=f[k]*g*n/100}return out}
-export function mealTotals(rows){return rows.reduce((a,r)=>{for(const k of keys)a[k]+=r[k];return a},zero())}
-export function putWeight(state,values,today=isoDay()){const date=day(values.date,today),kg=num(values.kg,25,350);return {...state,weights:[...state.weights.filter(r=>r.date!==date),{date,kg}].sort((a,b)=>a.date.localeCompare(b.date))}}
-export function putMeal(state,values,today=isoDay(),makeId=()=>crypto.randomUUID()){const date=day(values.date,today),slot=values.slot;if(!Object.hasOwn(slots,slot))throw Error('Выбери приём пищи');let name,macros;if(values.recipe){const r=recipes.get(values.recipe);if(!r)throw Error('Блюдо не найдено');name=r.name;macros=recipeNutrition(r.id,values.portions)}else{name=String(values.name??'').trim();if(!name||name.length>100)throw Error('Укажи название блюда');macros=Object.fromEntries(keys.map(k=>[k,num(values[k],0,k==='kcal'?15000:1000)]))}return {...state,meals:[...state.meals,{id:makeId(),date,slot,name,...macros}]}}
-export function putProfile(state,v){const name=String(v.name??'').trim();if(name.length>60)throw Error('Имя слишком длинное');const optional=(key,min,max)=>String(v[key]??'').trim()===''?'':num(v[key],min,max);return {...state,profile:{name,height:optional('height',100,250),age:optional('age',18,100),kcal:optional('kcal',500,10000)}}}
-export function readWellness(storage){try{const raw=storage.getItem(WELLNESS_KEY);if(raw===null)return initial();const s=JSON.parse(raw);if(s?.version!==1||!Array.isArray(s.weights)||!Array.isArray(s.meals)||!s.profile)throw Error();const clean=putProfile(initial(),s.profile);for(const r of s.weights){day(r.date,isoDay());num(r.kg,25,350)}for(const r of s.meals){day(r.date,isoDay());if(!Object.hasOwn(slots,r.slot)||typeof r.id!=='string'||typeof r.name!=='string')throw Error();for(const k of keys)num(r[k],0,1e7)}return {...clean,weights:s.weights,meals:s.meals}}catch{return initial()}}
-export function createWellness({storage,today,render,notice}){let state=readWellness(storage),mealDay=today,filter='',query='',limit=18;
- const save=next=>{storage.setItem(WELLNESS_KEY,JSON.stringify(next));state=next};
- const heading=(tag,title,sub)=>`<div class="heading"><p class="eyebrow">${tag}</p><h1>${title}</h1><p class="sub">${sub}</p></div>`;
- const slotOptions=selected=>Object.entries(slots).map(([v,l])=>`<option value="${v}" ${v===selected?'selected':''}>${l}</option>`).join('');
- const macroText=r=>`${fmt(r.kcal)} ккал · Б ${fmt(r.p)} · Ж ${fmt(r.f)} · У ${fmt(r.c)}`;
- function list(){const found=RECIPES.filter(r=>(!filter||r.slot===filter)&&r.name.toLowerCase().includes(query.trim().toLowerCase()));return `<p class="sub result-count">Найдено: ${found.length}</p><div class="food-grid">${found.slice(0,limit).map(r=>`<article class="catalog-item food-card"><span class="chip">${slots[r.slot]}</span><h3>${esc(r.name)}</h3><p>${macroText(recipeNutrition(r.id))}</p><details><summary>Состав и приготовление</summary><ul>${Object.entries(r.items).map(([id,g])=>`<li>${esc(foodMap.get(id).name)} · ${g} г (${esc(foodMap.get(id).state)})</li>`).join('')}</ul><p>${esc(r.how)}</p></details><form data-form="meal-recipe" data-id="${r.id}" class="portion"><label>Порции<input type="number" name="portions" value="1" min="0.1" max="10" step="0.1" required></label><button class="primary" type="submit">+ В рацион</button></form></article>`).join('')}</div>${found.length>limit?'<button class="secondary wide more" data-action="more-food">Показать ещё</button>':''}`}
- function food(){const rows=state.meals.filter(r=>r.date===mealDay),t=mealTotals(rows);return heading('02 / ПИТАНИЕ','Твой рацион','Собирай меню из готовых блюд или добавляй собственные.')+`<div class="panel wellness-top"><div><label>День<input type="date" id="meal-day" max="${today}" value="${mealDay}"></label><p class="sub">КБЖУ ориентировочные. Порция соответствует указанному составу, проверяй аллергены и упаковку.</p></div><div class="nutrition-total"><small>Энергия за день</small><strong>${fmt(t.kcal)} <span>ккал</span></strong>${state.profile.kcal?`<small>Твоя цель: ${fmt(state.profile.kcal)} ккал</small>`:''}</div></div><div class="metrics macro-metrics">${[['Белки','p'],['Жиры','f'],['Углеводы','c']].map(([l,k])=>`<div class="metric"><small>${l}</small><strong>${fmt(t[k])} <span>г</span></strong></div>`).join('')}</div><div class="panel"><h2>План на день</h2>${Object.entries(slots).map(([k,l])=>`<div class="meal-slot"><h3>${l}</h3>${rows.filter(r=>r.slot===k).map(r=>`<div class="log-row"><div><strong>${esc(r.name)}</strong><small>${macroText(r)}</small></div><button class="icon-btn" data-action="delete-meal" data-id="${esc(r.id)}" aria-label="Удалить блюдо">×</button></div>`).join('')||'<p class="sub">Пока пусто</p>'}</div>`).join('')}<details class="manual"><summary>Добавить своё блюдо</summary><form data-form="meal-custom" class="form-grid"><label>Название<input name="name" maxlength="100" required></label><label>Приём пищи<select name="slot">${slotOptions('lunch')}</select></label>${[['kcal','Ккал'],['p','Белки, г'],['f','Жиры, г'],['c','Углеводы, г']].map(([k,l])=>`<label>${l}<input name="${k}" type="number" min="0" max="${k==='kcal'?15000:1000}" step="0.1" required></label>`).join('')}<button class="primary wide" type="submit">Сохранить блюдо</button></form></details></div><div class="panel"><div class="panel-title"><div><h2>Каталог блюд</h2><p class="sub">${RECIPES.length} вариантов</p></div></div><div class="catalog-tools"><label>Поиск<input id="food-search" type="search" value="${esc(query)}" placeholder="Например, овсянка"></label><label>Приём пищи<select id="food-filter"><option value="">Все блюда</option>${slotOptions(filter)}</select></label></div><div id="food-list">${list()}</div></div>`}
- function weight(){const rows=state.weights.slice().sort((a,b)=>a.date.localeCompare(b.date)),last=rows.at(-1),first=rows[0],change=last&&first?last.kg-first.kg:0;const graph=rows.slice(-30),min=Math.min(...graph.map(r=>r.kg)),max=Math.max(...graph.map(r=>r.kg)),span=Math.max(1,max-min),points=graph.map((r,i)=>[graph.length===1?300:24+i*552/(graph.length-1),150-(r.kg-min)/span*120]);return heading('03 / ПРОГРЕСС','Динамика веса','Одна запись за день. Повторный ввод обновляет её.')+`<div class="metrics"><div class="metric"><small>Последний вес</small><strong>${last?fmt(last.kg)+' <span>кг</span>':'—'}</strong></div><div class="metric"><small>Изменение</small><strong>${last?(change>0?'+':'')+fmt(change)+' <span>кг</span>':'—'}</strong></div><div class="metric"><small>Измерений</small><strong>${rows.length}</strong></div></div><div class="panel"><h2>График веса</h2>${graph.length?`<svg class="weight-chart" viewBox="0 0 600 180" role="img" aria-label="График последних ${graph.length} измерений"><path class="gridline" d="M24 30H576 M24 90H576 M24 150H576"/><polyline class="weight-line" pathLength="1" points="${points.map(p=>p.join(',')).join(' ')}"/>${points.map(([x,y])=>`<circle class="weight-point" cx="${x}" cy="${y}" r="5"/>`).join('')}</svg><div class="axis-labels"><span>${graph[0].date}</span><span>${graph.at(-1).date}</span></div>`:'<div class="empty">Добавь первое измерение, чтобы построить график.</div>'}</div><div class="workspace wellness-workspace"><div class="panel"><h2>Записать вес</h2><form data-form="weight" class="stack-form"><label>Дата<input type="date" name="date" value="${today}" max="${today}" required></label><label>Вес, кг<input type="number" name="kg" min="25" max="350" step="0.1" required></label><button class="primary" type="submit">Сохранить</button></form></div><div class="panel"><h2>История измерений</h2>${rows.slice().reverse().map(r=>`<div class="log-row"><div><strong>${fmt(r.kg)} кг</strong><small>${r.date}</small></div><button class="icon-btn" data-action="delete-weight" data-id="${r.date}" aria-label="Удалить измерение">×</button></div>`).join('')||'<p class="sub">Нет записей</p>'}</div></div>`}
- function profile(){const p=state.profile;return heading('04 / НАСТРОЙКИ','Твой профиль','Локальные настройки без регистрации и синхронизации.')+`<div class="workspace wellness-workspace"><div class="panel"><h2>Личные настройки</h2><form data-form="profile" class="stack-form"><label>Имя (необязательно)<input name="name" value="${esc(p.name)}" maxlength="60" autocomplete="off"></label><label>Рост, см<input type="number" name="height" value="${p.height}" min="100" max="250" step="0.1"></label><label>Возраст<input type="number" name="age" value="${p.age}" min="18" max="100"></label><label>Своя цель питания, ккал/день<input type="number" name="kcal" value="${p.kcal}" min="500" max="10000"></label><p class="sub">Цель задаётся вручную, приложение её не назначает.</p><button class="primary" type="submit">Сохранить профиль</button></form></div><div class="panel"><h2>Разработчик</h2><p>Сергей Михалев</p><div class="contact-links"><a href="https://t.me/mihalev_sa" target="_blank" rel="noopener noreferrer">Telegram · @mihalev_sa ↗</a><a href="mailto:sm.mailbox@yandex.ru">sm.mailbox@yandex.ru ↗</a></div><p class="sub">Записи хранятся на устройстве. Аккаунт и облачная синхронизация отсутствуют.</p></div></div>`}
- return {render:p=>p==='food'?food():p==='weight'?weight():profile(),submit(form,v){if(!['weight','profile','meal-custom','meal-recipe'].includes(form.dataset.form))return false;let next;switch(form.dataset.form){case 'weight':next=putWeight(state,v,today);break;case 'profile':next=putProfile(state,v);break;case 'meal-custom':next=putMeal(state,{...v,date:mealDay},today);break;case 'meal-recipe':next=putMeal(state,{...v,recipe:form.dataset.id,date:mealDay,slot:recipes.get(form.dataset.id)?.slot},today);break}save(next);render();notice('Сохранено');return true},action(a,id){if(a==='delete-meal')save({...state,meals:state.meals.filter(r=>r.id!==id)});else if(a==='delete-weight')save({...state,weights:state.weights.filter(r=>r.date!==id)});else if(a==='more-food'){limit+=18;document.querySelector('#food-list').innerHTML=list();return true}else return false;render();notice('Запись удалена');return true},change(el){if(el.id==='meal-day'){mealDay=day(el.value,today);render();return true}if(el.id==='food-filter'){filter=el.value;limit=18;document.querySelector('#food-list').innerHTML=list();return true}return false},input(el){if(el.id!=='food-search')return false;query=el.value;limit=18;document.querySelector('#food-list').innerHTML=list();return true}}}
+import { FOODS, RECIPES } from './food-data.js';
+import { isoDay, validDay } from './journal.js';
+export const WELLNESS_KEY = 'forma-local-wellness-v1';
+import { slots, bans, eligible, preferences, dailyMenu } from './menu.js';
+import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js';
+import { BY_ID } from './exercises.js';
+const foodMap = new Map(FOODS.map((f) => [f.id, f]));
+const recipes = new Map(RECIPES.map((r) => [r.id, r]));
+const keys = ['kcal', 'p', 'f', 'c'];
+const zero = () => ({ kcal: 0, p: 0, f: 0, c: 0 });
+const esc = (v) =>
+  String(v ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const fmt = (v) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(v);
+const num = (v, min, max) => {
+  const n = Number(v);
+  if (v == null || String(v).trim() === '' || !Number.isFinite(n) || n < min || n > max)
+    throw Error('Проверь введённые числа');
+  return n;
+};
+const day = (v, today) => {
+  if (!validDay(v, today)) throw Error('Проверь дату');
+  return v;
+};
+const initial = () => ({
+  version: 1,
+  profile: { name: '', height: '', age: '', kcal: '' },
+  weights: [],
+  meals: [],
+});
+export function recipeNutrition(id, portions = 1) {
+  const r = recipes.get(id);
+  if (!r) throw Error('Блюдо не найдено');
+  const n = num(portions, 0.1, 10),
+    out = zero();
+  for (const [id, g] of Object.entries(r.items)) {
+    const f = foodMap.get(id);
+    if (!f) throw Error('Нет данных о продукте');
+    for (const k of keys) out[k] += (f[k] * g * n) / 100;
+  }
+  return out;
+}
+export function mealTotals(rows) {
+  return rows.reduce((a, r) => {
+    for (const k of keys) a[k] += r[k];
+    return a;
+  }, zero());
+}
+export function putWeight(state, values, today = isoDay()) {
+  const date = day(values.date, today),
+    kg = num(values.kg, 25, 350);
+  return {
+    ...state,
+    weights: [...state.weights.filter((r) => r.date !== date), { date, kg }].sort((a, b) =>
+      a.date.localeCompare(b.date),
+    ),
+  };
+}
+export function putMeal(state, values, today = isoDay(), makeId = () => crypto.randomUUID()) {
+  const date = day(values.date, today),
+    slot = values.slot;
+  if (!Object.hasOwn(slots, slot)) throw Error('Выбери приём пищи');
+  let name, macros;
+  if (values.recipe) {
+    const r = recipes.get(values.recipe);
+    if (!r) throw Error('Блюдо не найдено');
+    name = r.name;
+    macros = recipeNutrition(r.id, values.portions);
+  } else {
+    name = String(values.name ?? '').trim();
+    if (!name || name.length > 100) throw Error('Укажи название блюда');
+    macros = Object.fromEntries(keys.map((k) => [k, num(values[k], 0, k === 'kcal' ? 15000 : 1000)]));
+  }
+  return { ...state, meals: [...state.meals, { id: makeId(), date, slot, name, ...macros }] };
+}
+export function putProfile(state, v) {
+  const name = String(v.name ?? '').trim();
+  if (name.length > 60) throw Error('Имя слишком длинное');
+  const optional = (key, min, max) => (String(v[key] ?? '').trim() === '' ? '' : num(v[key], min, max));
+  const pick = (key, allowed) => (allowed.includes(v[key]) ? v[key] : '');
+  return {
+    ...state,
+    profile: {
+      name,
+      height: optional('height', 100, 250),
+      age: optional('age', 18, 100),
+      kcal: optional('kcal', 500, 10000),
+      goal: pick('goal', ['loss', 'gain', 'keep', 'stamina']),
+      sex: pick('sex', ['m', 'f']),
+      level: pick('level', ['new', 'trained']),
+      activity: pick('activity', ['low', 'medium', 'high']),
+      place: pick('place', ['gym', 'home']),
+      caution: !!v.caution,
+    },
+  };
+}
+export function readWellness(storage) {
+  try {
+    const raw = storage.getItem(WELLNESS_KEY);
+    if (raw === null) return initial();
+    const s = JSON.parse(raw);
+    if (s?.version !== 1 || !Array.isArray(s.weights) || !Array.isArray(s.meals) || !s.profile) throw Error();
+    const clean = putProfile(initial(), s.profile);
+    for (const r of s.weights) {
+      day(r.date, isoDay());
+      num(r.kg, 25, 350);
+    }
+    for (const r of s.meals) {
+      day(r.date, isoDay());
+      if (!Object.hasOwn(slots, r.slot) || typeof r.id !== 'string' || typeof r.name !== 'string')
+        throw Error();
+      for (const k of keys) num(r[k], 0, 1e7);
+    }
+    const pref = s.prefs;
+    return {
+      ...clean,
+      weights: s.weights,
+      meals: s.meals,
+      ...(pref ? { prefs: preferences(pref.groups, pref.excluded, pref.favorites) } : {}),
+      ...(s.plans ? { plans: s.plans } : {}),
+    };
+  } catch {
+    return { ...initial(), readError: true };
+  }
+}
+export function createWellness({ storage, today, render, notice, history }) {
+  let state = readWellness(storage),
+    mealDay = today,
+    filter = '',
+    query = '',
+    limit = 18,
+    editing = false,
+    shift = 0;
+  const save = (next) => {
+    if (state.readError)
+      throw Error('Не удалось прочитать данные профиля. Запись отключена, чтобы сохранить прежние данные.');
+    storage.setItem(WELLNESS_KEY, JSON.stringify(next));
+    state = next;
+  };
+  const heading = (tag, title, sub) =>
+    `<div class="heading"><p class="eyebrow">${tag}</p><h1>${title}</h1><p class="sub">${sub}</p></div>`;
+  const slotOptions = (selected) =>
+    Object.entries(slots)
+      .map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${l}</option>`)
+      .join('');
+  const macroText = (r) => `${fmt(r.kcal)} ккал · Б ${fmt(r.p)} г · Ж ${fmt(r.f)} г · У ${fmt(r.c)} г`;
+  function list() {
+    const found = eligible(state.prefs).filter(
+      (r) => (!filter || r.slot === filter) && r.name.toLowerCase().includes(query.trim().toLowerCase()),
+    );
+    return `<p class="sub result-count">Найдено: ${found.length}</p><div class="food-grid">${found
+      .slice(0, limit)
+      .map(
+        (r) =>
+          `<article class="catalog-item food-card"><span class="chip">${slots[r.slot]}</span><h3>${esc(r.name)}</h3><p>${macroText(recipeNutrition(r.id))}</p><details><summary>Состав и приготовление</summary><ul>${Object.entries(
+            r.items,
+          )
+            .map(
+              ([id, g]) => `<li>${esc(foodMap.get(id).name)} · ${g} г (${esc(foodMap.get(id).state)})</li>`,
+            )
+            .join(
+              '',
+            )}</ul><p>${esc(r.how)}</p></details><form data-form="meal-recipe" data-id="${r.id}" class="portion"><label>Порции<input type="number" name="portions" value="1" min="0.1" max="10" step="0.1" required></label><button class="primary" type="submit">+ В рацион</button></form></article>`,
+      )
+      .join(
+        '',
+      )}</div>${found.length > limit ? '<button class="secondary wide more" data-action="more-food">Показать ещё</button>' : ''}`;
+  }
+  function survey() {
+    const p = state.prefs || { groups: [], excluded: [], favorites: [] };
+    const check = (key, id, label) =>
+      `<label class="choice"><input type="checkbox" name="${key}" value="${esc(id)}" ${p[key].includes(id) ? 'checked' : ''}>${esc(label)}</label>`;
+    return (
+      heading(
+        '04 / ПИТАНИЕ',
+        'Что ты ешь?',
+        'Выбери продукты один раз. Ответы можно изменить в любой день.',
+      ) +
+      `
+ <form data-form="survey" class="panel stack-form">
+ <h2>Что исключить из меню?</h2>
+ <p class="sub">Отметь всё, что не ешь. Если ограничений нет, оставь список пустым. Исключения важнее любимых продуктов.</p>
+ <div class="choices">${Object.keys(bans)
+   .map((k) => check('groups', k, k))
+   .join('')}</div>
+ <details><summary>Исключить отдельные продукты</summary><div class="choices">${FOODS.map((f) => check('excluded', f.id, f.name)).join('')}</div></details>
+ <details open><summary>Что любишь?</summary><div class="choices">${FOODS.slice(0, 15)
+   .map((f) => check('favorites', f.id, f.name))
+   .join('')}</div>
+ <details><summary>Все остальные продукты</summary><div class="choices">${FOODS.slice(15)
+   .map((f) => check('favorites', f.id, f.name))
+   .join('')}</div></details></details>
+ <p class="callout">Фильтр проверяет только перечисленные ингредиенты. При аллергии проверь состав, следы аллергенов на упаковке и условия приготовления.</p>
+ <button class="primary">Сохранить и подобрать блюда</button>${state.prefs ? '<button type="button" class="secondary" data-action="cancel-prefs">Отмена</button>' : ''}</form>`
+    );
+  }
+  function dayInfo() {
+    const check = assessment(state, mealDay);
+    const w = history().find((w) => w.day === mealDay && !w.sample);
+    const plan = state.plans?.[mealDay];
+    const active = w ? workoutEnergy(w, check.kg) : plan ? energy(plan.id, plan, check.kg) : null;
+    const extra = Math.round(active?.net || 0);
+    const manual =
+      check.allow && state.profile.kcal >= 1500 && state.profile.kcal <= 4500 ? state.profile.kcal : null;
+    const estimate = check.base ? check.base + extra : null;
+    const target = manual || (estimate <= 4500 ? estimate : null);
+    if (!manual && estimate > 4500)
+      check.flags.push(
+        'Суммарная оценка выходит за диапазон модели. Проверь длительность и интенсивность занятия.',
+      );
+    return { check, w, plan, extra, target, manual, active };
+  }
+  function suggestions(info, rows) {
+    const { check, w, plan, extra, target, manual, active } = info;
+    const ideas = dailyMenu(
+      state.prefs,
+      mealDay,
+      check.allow ? state.profile.goal : 'keep',
+      target,
+      recipeNutrition,
+      shift,
+    );
+    const total = mealTotals(ideas.filter((i) => i.recipe).map((i) => i.macros));
+    const incomplete =
+      ideas.some((i) => !i.recipe) || (target && Math.abs(total.kcal - target) > target * 0.1);
+    const labels = {
+      strength: 'Силовая',
+      walk: 'Ходьба',
+      run: 'Бег',
+      hike: 'Хайкинг',
+      swim: 'Плавание',
+      bike: 'Велосипед',
+      elliptical: 'Эллипс',
+      rowing: 'Гребля',
+    };
+    return `<section class="panel"><div class="panel-title"><h2>${w ? 'День тренировки' : plan ? 'Тренировка в плане' : 'Нагрузка за день'}</h2><button class="text-btn" data-action="prefs">Предпочтения</button></div>
+ ${
+   w
+     ? `<p class="sub">Учтена запись из журнала. ${!active ? 'Для оценки нужны вес на эту дату и длительность нагрузки.' : ''}</p>`
+     : `<details ${plan ? 'open' : ''}><summary>Запланировать тренировку</summary>
+ <form data-form="plan" class="form-grid">
+ <label>Занятие<select name="sport"><option value="">Без тренировки</option>${Object.entries(labels)
+   .map(([id, name]) => `<option value="${id}" ${plan?.id === id ? 'selected' : ''}>${name}</option>`)
+   .join('')}</select></label>
+ <label>Минуты<input type="number" required name="duration" min="1" max="300" value="${esc(plan?.minutes ?? 30)}"></label>
+ <label>Интенсивность<select name="effort">${[
+   ['light', 'Лёгкая'],
+   ['moderate', 'Умеренная'],
+   ['vigorous', 'Высокая'],
+ ]
+   .map(
+     ([v, l]) =>
+       `<option value="${v}" ${(plan?.intensity || 'moderate') === v ? 'selected' : ''}>${l}</option>`,
+   )
+   .join('')}</select></label>
+ <button class="secondary">Применить</button></form><p class="sub">После завершения занятия запись из журнала заменит план в расчёте.</p></details>`
+ }
+ <p class="callout">${manual ? 'Задан свой ориентир на весь день. Нагрузка повторно не прибавляется.' : target ? `${extra ? 'Базовый день · ' + fmt(check.base) + ' ккал. Нагрузка сверх покоя · +' + fmt(extra) + ' ккал. Итого ≈ ' + fmt(target) + ' ккал.' : 'День без учтённой нагрузки · ≈ ' + fmt(target) + ' ккал.'}` : check.flags.length ? check.flags.join(' ') + ' Порции стандартные. Изменение веса и нагрузку обсуди с врачом.' : 'Для расчёта укажи параметры в профиле, включая пол и вес на выбранную дату. Пока показаны обычные порции.'}</p>
+ ${!target ? '<button class="text-btn" data-nav="profile">Перейти в профиль<i class="forward" aria-hidden="true"></i></button>' : ''}</section>
+ <section class="panel"><div class="panel-title"><div><h2>Меню на день</h2><p class="sub">${incomplete ? 'Частичный подбор' : 'Весь вариант'} · ${macroText(total)}. ${incomplete ? 'Набор блюд не покрывает ориентир точно. Скорректируй порции в каталоге.' : 'Блюда не записываются автоматически.'}</p></div><button class="secondary" data-action="shuffle">Заменить</button></div>
+ <div class="ideas">${ideas
+   .map(({ slot, recipe: r, count, macros }) =>
+     r
+       ? `<article class="idea"><small>${slots[slot]} ${rows.some((x) => x.slot === slot) ? ' · есть запись' : ''}</small><h3>${esc(r.name)}</h3><p class="sub">${macroText(macros)}</p>
+ <details><summary>Состав · ${fmt(count)} порц.</summary>${Object.entries(r.items)
+   .map(
+     ([id, g]) => `<p>${esc(foodMap.get(id).name)} · ${fmt(g * count)} г (${esc(foodMap.get(id).state)})</p>`,
+   )
+   .join('')}<p>${esc(r.how)}</p></details>
+ <form data-form="meal-recipe" data-id="${r.id}"><input type="hidden" name="portions" value="${count}"><button class="secondary wide" ${rows.some((x) => x.slot === slot && x.name === r.name) ? 'disabled>Добавлено' : '>+ В дневник'}</button></form></article>`
+       : `<article class="idea"><b>${slots[slot]}</b><p class="sub">Нет подходящих блюд. Добавь своё в дневнике ниже.</p></article>`,
+   )
+   .join('')}</div></section>`;
+  }
+
+  function food() {
+    if (!state.prefs || editing) return survey();
+    const info = dayInfo();
+    const rows = state.meals.filter((r) => r.date === mealDay),
+      t = mealTotals(rows);
+    return (
+      heading(
+        '04 / ПИТАНИЕ',
+        'Твой рацион',
+        'Рацион на выбранную дату. Добавляй в дневник только то, что съешь.',
+      ) +
+      `<div class="panel wellness-top"><div><label>День<input type="date" id="meal-day" max="${today}" value="${mealDay}"></label><p class="sub">КБЖУ ориентировочные. Порция соответствует указанному составу, проверяй аллергены и упаковку.</p></div><div class="nutrition-total"><small>Энергия за день</small><strong>${fmt(t.kcal)} <span>ккал</span></strong>${info.target ? `<small>Ориентир · ${fmt(info.target)} ккал</small>` : ''}</div></div><div class="metrics macro-metrics">${[
+        ['Белки', 'p'],
+        ['Жиры', 'f'],
+        ['Углеводы', 'c'],
+      ]
+        .map(
+          ([l, k]) =>
+            `<div class="metric"><small>${l}</small><strong>${fmt(t[k])} <span>г</span></strong></div>`,
+        )
+        .join(
+          '',
+        )}</div>${suggestions(info, rows)}<div class="panel" id="meals"><h2>Дневник питания</h2>${Object.entries(
+        slots,
+      )
+        .map(
+          ([k, l]) =>
+            `<div class="meal-slot"><h3>${l}</h3>${
+              rows
+                .filter((r) => r.slot === k)
+                .map(
+                  (r) =>
+                    `<div class="log-row"><div><strong>${esc(r.name)}</strong><small>${macroText(r)}</small></div><button class="icon-btn" data-action="delete-meal" data-id="${esc(r.id)}" aria-label="Удалить блюдо">×</button></div>`,
+                )
+                .join('') || '<p class="sub">Пока пусто</p>'
+            }</div>`,
+        )
+        .join(
+          '',
+        )}<details class="manual"><summary>Добавить своё блюдо</summary><form data-form="meal-custom" class="form-grid"><label>Название<input name="name" maxlength="100" required></label><label>Приём пищи<select name="slot">${slotOptions('lunch')}</select></label>${[
+        ['kcal', 'Ккал'],
+        ['p', 'Белки, г'],
+        ['f', 'Жиры, г'],
+        ['c', 'Углеводы, г'],
+      ]
+        .map(
+          ([k, l]) =>
+            `<label>${l}<input name="${k}" type="number" min="0" max="${k === 'kcal' ? 15000 : 1000}" step="0.1" required></label>`,
+        )
+        .join(
+          '',
+        )}<button class="primary wide" type="submit">Сохранить блюдо</button></form></details></div><div class="panel"><div class="panel-title"><div><h2>Каталог блюд</h2><p class="sub">С учётом предпочтений · ${eligible(state.prefs).length}</p></div></div><div class="catalog-tools"><label>Поиск<input id="food-search" type="search" value="${esc(query)}" placeholder="Например, овсянка"></label><label>Приём пищи<select id="food-filter"><option value="">Все блюда</option>${slotOptions(filter)}</select></label></div><div id="food-list">${list()}</div></div>`
+    );
+  }
+  function weight() {
+    const rows = state.weights.slice().sort((a, b) => a.date.localeCompare(b.date)),
+      last = rows.at(-1),
+      first = rows[0],
+      change = last && first ? last.kg - first.kg : 0;
+    const graph = rows.slice(-30),
+      min = Math.min(...graph.map((r) => r.kg)),
+      max = Math.max(...graph.map((r) => r.kg)),
+      span = Math.max(1, max - min),
+      points = graph.map((r, i) => [
+        graph.length === 1 ? 300 : 24 + (i * 552) / (graph.length - 1),
+        150 - ((r.kg - min) / span) * 120,
+      ]);
+    return (
+      heading('05 / ПРОГРЕСС', 'Динамика веса', 'Одна запись за день. Повторный ввод обновляет её.') +
+      `<div class="metrics"><div class="metric"><small>Последний вес</small><strong>${last ? fmt(last.kg) + ' <span>кг</span>' : '—'}</strong></div><div class="metric"><small>Изменение</small><strong>${last ? (change > 0 ? '+' : '') + fmt(change) + ' <span>кг</span>' : '—'}</strong></div><div class="metric"><small>Измерений</small><strong>${rows.length}</strong></div></div><div class="panel"><h2>График веса</h2>${graph.length ? `<svg class="weight-chart" viewBox="0 0 600 180" role="img" aria-label="График последних ${graph.length} измерений"><path class="gridline" d="M24 30H576 M24 90H576 M24 150H576"/><polyline class="weight-line" pathLength="1" points="${points.map((p) => p.join(',')).join(' ')}"/>${points.map(([x, y]) => `<circle class="weight-point" cx="${x}" cy="${y}" r="5"/>`).join('')}</svg><div class="axis-labels"><span>${graph[0].date}</span><span>${graph.at(-1).date}</span></div>` : '<div class="empty">Добавь первое измерение, чтобы построить график.</div>'}</div><div class="workspace wellness-workspace"><div class="panel"><h2>Записать вес</h2><form data-form="weight" class="stack-form"><label>Дата<input type="date" name="date" value="${today}" max="${today}" required></label><label>Вес, кг<input type="number" name="kg" min="25" max="350" step="0.1" required></label><button class="primary" type="submit">Сохранить</button></form></div><div class="panel"><h2>История измерений</h2>${
+        rows
+          .slice()
+          .reverse()
+          .map(
+            (r) =>
+              `<div class="log-row"><div><strong>${fmt(r.kg)} кг</strong><small>${r.date}</small></div><button class="icon-btn" data-action="delete-weight" data-id="${r.date}" aria-label="Удалить измерение">×</button></div>`,
+          )
+          .join('') || '<p class="sub">Нет записей</p>'
+      }</div></div>`
+    );
+  }
+  function coach() {
+    const a = assessment(state, today),
+      plan = sessionPlan(state, today);
+    if (!plan)
+      return `<div class="callout">${a.flags.length ? 'Обсуди с врачом подходящую нагрузку и изменение веса. Индивидуальный план приостановлен.' : 'Заполни профиль для подбора упражнений.'} <button class="text-btn" data-nav="profile">Профиль<i class="forward" aria-hidden="true"></i></button></div>`;
+    return `<details class="callout"><summary>Тренировка по профилю</summary>
+ <p>Пример одного занятия. Сначала разомнись в лёгком темпе. Выбирай нагрузку, при которой сохраняешь технику и можешь сделать ещё пару повторений. При боли остановись.</p>
+ ${plan.map((item) => `<div class="log-row"><button class="text-btn" data-action="guide" data-id="${item.id}">${BY_ID[item.id].name}</button><span>${item.dose}</span></div>`).join('')}
+ <button class="secondary wide" data-action="use-plan">Добавить в тренировку</button></details>`;
+  }
+  function profile() {
+    const p = state.profile,
+      a = assessment(state, today);
+    const select = (key, label, values) =>
+      `<label>${label}<select name="${key}">${Object.entries(values)
+        .map(([v, l]) => `<option value="${v}" ${p[key] === v ? 'selected' : ''}>${l}</option>`)
+        .join('')}</select></label>`;
+    return (
+      heading('06 / ПРОФИЛЬ', 'Твои параметры', 'Изменения сохраняются только в этом браузере.') +
+      `
+ <div class="workspace wellness-workspace"><section class="panel"><h2>Параметры и цель</h2>
+ <form data-form="profile" class="stack-form">
+ <label>Имя (необязательно)<input name="name" value="${esc(p.name)}" maxlength="60" autocomplete="off"></label>
+ <div class="form-grid"><label>Рост, см<input type="number" name="height" value="${p.height}" min="100" max="250" step="0.1" required></label>
+ <label>Вес, кг<input type="number" name="kg" value="${a.kg ?? ''}" min="25" max="350" step="0.1" required></label>
+ <label>Возраст, лет<input type="number" name="age" value="${p.age}" min="18" max="100" required></label>
+ ${select('sex', 'Пол для расчёта', { '': 'Не указывать', f: 'Женский', m: 'Мужской' })}</div>
+ <p class="sub">Изменённый вес обновляет запись за сегодня. Для повторного замера без изменений перейди в раздел «Вес».</p>
+ ${select('goal', 'Цель', { keep: 'Поддержание веса', gain: 'Набор мышечной массы', loss: 'Снижение веса', stamina: 'Выносливость' })}
+ ${select('activity', 'Обычный день без тренировок', { low: 'В основном сижу', medium: 'Часто хожу', high: 'Физическая работа' })}
+ <div class="form-grid">${select('level', 'Опыт', { new: 'Начинаю', trained: 'Тренируюсь регулярно' })}${select('place', 'Где занимаешься', { gym: 'В зале', home: 'Дома' })}</div>
+ <label class="choice"><input type="checkbox" name="caution" ${p.caution ? 'checked' : ''}>Есть ограничения по здоровью, беременность, грудное вскармливание, расстройство пищевого поведения или непреднамеренное изменение веса</label>
+ <details ${p.kcal ? 'open' : ''}><summary>Свой ориентир на весь день</summary><label>Ккал с учётом тренировок<input type="number" name="kcal" value="${p.kcal}" min="500" max="10000" placeholder="Автоматически"></label><p class="sub">Заменяет авторасчёт. Вне диапазона 1500–4500 или при ограничениях для подбора порций не применяется.</p></details>
+ <button class="primary">Сохранить профиль</button></form></section>
+ <div class="rail"><section class="panel"><p class="eyebrow">ИНДЕКС МАССЫ ТЕЛА</p><div class="bmi">${a.bmi ? fmt(a.bmi) : 'Нет данных'}</div>
+ <p class="sub">${a.bmi ? 'Вес, кг / рост², м². ИМТ не различает мышцы и жировую ткань.' : 'Заполни рост и вес. Интерпретация ИМТ доступна с 20 лет.'}</p>
+ ${a.flags.length ? `<p class="callout">${a.flags.join(' ')} Это ограничение автоматического подбора в FORMA. ИМТ сам по себе не устанавливает диагноз и не запрещает менять вес. Согласуй цель с врачом.</p>` : ''}
+ ${a.base && !p.kcal ? `<h3>≈ ${fmt(a.base)} ккал</h3><p class="sub">Оценка на день без тренировки. Фактическая потребность может отличаться.</p>` : ''}
+ <details><summary>Как считаем</summary><p>Для взрослых от 20 до 64 лет оцениваем обмен в покое по Миффлину и Сан Жеору. Умножаем на условный коэффициент повседневной активности 1,25 / 1,45 / 1,65. В модели меню для набора добавляем 5%, для снижения при ИМТ от 25 до менее 30 вычитаем 7%. Это настройки приложения, точность индивидуально не проверена.</p><p>Расход за занятие ≈ MET × вес в кг × часы. Для меню вычитаем 1 MET покоя. Интенсивность выбираешь сам. Рост входит в расчёт суточной потребности. Для MET используем массу тела и длительность нагрузки.</p><a href="https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html" target="_blank" rel="noreferrer">CDC</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noreferrer">Mifflin et al.</a> · <a href="https://pacompendium.com/" target="_blank" rel="noreferrer">Compendium 2024</a></details></section>
+ <section class="panel"><h2>С чего начать</h2>
+ <p class="sub">${a.flags.length ? 'Обсуди с врачом короткие прогулки по ровной поверхности и вставания с устойчивого стула без отягощений. Если лёгкая нагрузка разрешена, сохраняй темп, при котором легко говорить. Вес отягощений и длительность подбирают индивидуально.' : 'В журнале доступен пример занятия по цели, опыту и месту тренировки. Начни с лёгкой разминки и избегай движений через боль.'}</p>
+ <p class="sub">Для обычного рациона сочетай овощи, крупы и доступный источник белка, например бобовые, рыбу или яйца с учётом переносимости. При назначенной диете следуй указаниям врача.</p><button class="text-btn" data-nav="journal">Открыть журнал<i class="forward" aria-hidden="true"></i></button></section>
+ <section class="panel"><h2>Разработчик</h2><div class="contact-links"><a href="https://t.me/mihalev_sa" target="_blank" rel="noopener noreferrer">Telegram · @mihalev_sa<i class="forward" aria-hidden="true"></i></a><a href="mailto:sm.mailbox@yandex.ru">sm.mailbox@yandex.ru<i class="forward" aria-hidden="true"></i></a></div></section></div></div>`
+    );
+  }
+  return {
+    get data() {
+      return state;
+    },
+    coach,
+    rollover(d, busy = false) {
+      today = d;
+      if (!busy) mealDay = d;
+      shift = 0;
+    },
+    render: (p) => (p === 'food' ? food() : p === 'weight' ? weight() : profile()),
+    submit(form, v) {
+      if (form.dataset.form === 'survey') {
+        const data = new FormData(form);
+        save({
+          ...state,
+          prefs: preferences(data.getAll('groups'), data.getAll('excluded'), data.getAll('favorites')),
+        });
+        editing = false;
+        shift = 0;
+        render();
+        window.scrollTo(0, 0);
+        notice('Предпочтения сохранены');
+        return true;
+      }
+      if (form.dataset.form === 'plan') {
+        const plans = { ...state.plans };
+        if (!v.sport) delete plans[mealDay];
+        else plans[mealDay] = { id: v.sport, minutes: num(v.duration, 1, 300), intensity: v.effort };
+        save({ ...state, plans });
+        render();
+        notice('План обновлён');
+        return true;
+      }
+      if (!['weight', 'profile', 'meal-custom', 'meal-recipe'].includes(form.dataset.form)) return false;
+      let next;
+      switch (form.dataset.form) {
+        case 'weight':
+          next = putWeight(state, v, today);
+          break;
+        case 'profile':
+          next = putProfile(state, v);
+          if (v.kg && +v.kg !== weightAt(state, today))
+            next = putWeight(next, { date: today, kg: v.kg }, today);
+          break;
+        case 'meal-custom':
+          next = putMeal(state, { ...v, date: mealDay }, today);
+          break;
+        case 'meal-recipe':
+          if (!eligible(state.prefs).some((r) => r.id === form.dataset.id))
+            throw Error('Проверь состав блюда');
+          next = putMeal(
+            state,
+            { ...v, recipe: form.dataset.id, date: mealDay, slot: recipes.get(form.dataset.id)?.slot },
+            today,
+          );
+          break;
+      }
+      save(next);
+      render();
+      notice('Сохранено');
+      return true;
+    },
+    action(a, id) {
+      if (a === 'prefs' || a === 'cancel-prefs') {
+        editing = a === 'prefs';
+        render();
+        window.scrollTo(0, 0);
+        return true;
+      }
+      if (a === 'shuffle') {
+        shift++;
+        render();
+        return true;
+      }
+      if (a === 'delete-meal') save({ ...state, meals: state.meals.filter((r) => r.id !== id) });
+      else if (a === 'delete-weight') save({ ...state, weights: state.weights.filter((r) => r.date !== id) });
+      else if (a === 'more-food') {
+        limit += 18;
+        document.querySelector('#food-list').innerHTML = list();
+        return true;
+      } else return false;
+      render();
+      notice('Запись удалена');
+      return true;
+    },
+    change(el) {
+      if (el.id === 'meal-day') {
+        mealDay = day(el.value, today);
+        shift = 0;
+        render();
+        return true;
+      }
+      if (el.id === 'food-filter') {
+        filter = el.value;
+        limit = 18;
+        document.querySelector('#food-list').innerHTML = list();
+        return true;
+      }
+      return false;
+    },
+    input(el) {
+      if (el.id !== 'food-search') return false;
+      query = el.value;
+      limit = 18;
+      document.querySelector('#food-list').innerHTML = list();
+      return true;
+    },
+  };
+}

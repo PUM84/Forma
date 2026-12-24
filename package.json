@@ -1,1 +1,14 @@
-{"name":"forma-portfolio-demo","version":"1.1.0","private":true,"type":"module","description":"Local-first public fitness journal demonstration","scripts":{"test":"node --test tests/*.test.mjs","start":"python3 -m http.server 8000"},"engines":{"node":">=22"}}
+{
+  "name": "forma-journal",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first public fitness journal",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "python3 -m http.server 8000"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
