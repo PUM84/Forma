@@ -2,6 +2,8 @@
 
 FORMA is a responsive, local-first fitness journal. This repository is a **standalone portfolio demonstration** adapted from FORMA 2.1.1, not the live private application.
 
+**Live demo:** [pum84.github.io/Forma/](https://pum84.github.io/Forma/)
+
 ## Features
 - Searchable catalogue of 68 exercises in seven categories.
 - Four entry types: weighted sets, bodyweight repetitions, timed exercises and distance-based activity.
