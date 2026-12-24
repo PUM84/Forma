@@ -1,5 +1,14 @@
+import { progress, nextStep, schedule } from './goals.js';
 import { guide } from './technique.js';
-import { report, weekEnd, energy, weightAt, workoutEnergy, isStrength, sessionPlan } from './training.js';
+import {
+  report,
+  weekEnd,
+  energy,
+  weightAt,
+  workoutEnergy,
+  isStrength,
+  sessionPlan,
+} from './training.js?v=13';
 import { offsetDay } from './journal.js?v=1.2.0';
 import { EXERCISES, BY_ID, TYPES, INTENSITIES } from './exercises.js';
 import {
@@ -15,7 +24,7 @@ import {
   summarize,
   validDay,
 } from './journal.js?v=1.2.0';
-import { createWellness } from './wellness.js?v=1.2.0';
+import { createWellness } from './wellness.js?v=13';
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
   String(s ?? '').replace(
@@ -166,7 +175,7 @@ function recap() {
  <div class="arrows"><button class="secondary" data-action="prev" aria-label="Неделей раньше">‹</button><button class="secondary" data-action="next" aria-label="Неделей позже" ${weekOffset === 0 ? 'disabled' : ''}>›</button></div></div>
  <div class="metrics"><div class="metric"><small>Занятий</small><strong>${r.count}</strong></div><div class="metric"><small>Подходов</small><strong>${r.sets}</strong></div><div class="metric"><small>На время</small><strong>${fmt(r.minutes)} <span>мин</span></strong></div></div>
  <p class="sub">${prev.count ? 'Занятий относительно прошлой недели · ' + (delta > 0 ? '+' : '') + delta + '. ' : ''}Объём с отягощениями · ${fmt(r.volume)} кг. Дистанция · ${fmt(r.km)} км. Дней с записями питания · ${new Set(meals.map((m) => m.date)).size}.${ws.length > 1 ? ' Изменение веса за неделю · ' + fmt(ws.at(-1).kg - ws[0].kg) + ' кг.' : ''}</p>
- <div class="week-grid">${charts(r)}</div></section>`;
+ <div class="callout"><strong>Следующий шаг</strong><p>${nextStep(wellness.data, r, prev)}</p>${progress(wellness.data, today)}</div><div class="week-grid">${charts(r)}</div></section>`;
 }
 function ribbon() {
   return `<svg class="ribbon" viewBox="0 0 760 300" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="silk"><stop stop-color="#ffabb1" stop-opacity="0"/><stop offset=".45" stop-color="#ffad98"/><stop offset="1" stop-color="#f4384f"/></linearGradient></defs>
@@ -214,8 +223,8 @@ function journal() {
     existing = state.history.find((w) => w.day === date);
   const ds = summarize(draft);
   return `<div class="hero">${ribbon()}<div><p class="eyebrow">01 / ЖУРНАЛ</p><h1>Твоя форма.<br>Твой ритм.</h1><p><button class="hero-btn" data-action="weekly">Итоги недели<i class="forward" aria-hidden="true"></i></button></p></div><div class="hero-figure" aria-label="Занятий за последние 7 дней"><strong>${week}</strong><small>трен. за 7 дней</small></div></div>
- ${highlight()}<div class="metrics"><div class="metric"><small>Всего тренировок</small><strong>${state.history.length}</strong></div><div class="metric"><small>Записей в истории</small><strong>${totals.sets}</strong></div><div class="metric"><small>Кардио и статика</small><strong>${fmt(totals.seconds / 60)} <span>мин</span></strong></div></div>
- <div class="workspace"><section class="panel"><div class="panel-title"><div><h2>Тренировка</h2><p class="sub">${existing ? 'Данные в истории' : 'Черновик сохраняется автоматически'}</p></div><span class="chip">${existing ? 'Сохранена' : 'Черновик'}</span></div>
+ ${highlight()}${wellness.dashboard()}<div class="metrics"><div class="metric"><small>Всего тренировок</small><strong>${state.history.length}</strong></div><div class="metric"><small>Записей в истории</small><strong>${totals.sets}</strong></div><div class="metric"><small>Кардио и статика</small><strong>${fmt(totals.seconds / 60)} <span>мин</span></strong></div></div>
+ <div class="workspace"><section class="panel" id="record"><div class="panel-title"><div><h2>Тренировка</h2><p class="sub">${existing ? 'Данные в истории' : 'Черновик сохраняется автоматически'}</p></div><span class="chip">${existing ? 'Сохранена' : 'Черновик'}</span></div>
  <div class="form-grid"><label>Дата<input id="date" type="date" value="${date}" max="${today}" required></label><label>Тип занятия<select id="kind" ${existing ? 'disabled' : ''}>${kinds.map((k) => option(k, k, k === (existing || draft).kind)).join('')}</select></label></div>
  ${
    existing
@@ -307,6 +316,38 @@ document.addEventListener('click', (e) => {
     if (!a) return;
     const id = a === 'guide-select' ? $('#exercise-select').value : b.dataset.id,
       index = Number(b.dataset.index);
+    if (a === 'drink' || a === 'undo-water') {
+      wellness.drink(a === 'drink' ? 1 : -1);
+      return;
+    }
+    if (a === 'today-food') {
+      wellness.resetMealDay();
+      navigate('food');
+      return;
+    }
+    if (a === 'begin') {
+      const plan = schedule(wellness.data, state.history, today);
+      if (plan.done) {
+        openDetail(plan.done.id);
+        return;
+      }
+      selectDay(today);
+      if (!draft.exercises.length && plan.sport) {
+        const ids =
+          plan.sport === 'strength'
+            ? (sessionPlan(wellness.data, today) || []).filter((x) => isStrength(x.id)).map((x) => x.id)
+            : [plan.sport];
+        if (ids.length)
+          applyDraft({
+            ...draft,
+            kind: plan.sport === 'strength' ? 'Силовая' : 'Кардио',
+            exercises: ids.map((id) => ({ id, sets: [] })),
+          });
+      }
+      render();
+      $('#record').scrollIntoView({ block: 'start' });
+      return;
+    }
     if (wellness.action(a, id)) return;
     if (a === 'weekly') {
       weekOffset = initialWeek();

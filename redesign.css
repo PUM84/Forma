@@ -1159,3 +1159,17 @@ button:active:not(:disabled) {
     }
   }
 }
+.daily{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin:18px 0}
+.daily .split{align-items:center;flex-wrap:wrap}
+.daily .wide{margin-top:14px}
+.daily .log-row{font-size:14px}
+.daily .log-row b{color:var(--brand)}
+.sips{display:flex;gap:5px;margin:15px 0}
+.sips i{width:20px;height:24px;border:2px solid #769ac5;border-radius:3px 3px 7px 7px;transform-origin:bottom}
+.sips .full{background:linear-gradient(transparent 18%,#679bd4 18%);animation:grow .35s ease}
+#deadline{min-width:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:15px}
+#deadline legend{font-weight:700;color:var(--brand)}
+#record{scroll-margin:20px}
+#goal-error:empty{display:none}
+#goal-error button{margin-top:10px}
+@media(max-width:850px){.daily{grid-template-columns:minmax(0,1fr)}}

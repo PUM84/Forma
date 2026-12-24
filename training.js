@@ -98,7 +98,8 @@ export function assessment(state, day) {
   if (allow && p.sex) {
     const rest = 10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
     const factor = { low: 1.25, medium: 1.45, high: 1.65 }[p.activity];
-    const adjust = p.goal === 'loss' ? 0.93 : p.goal === 'gain' ? 1.05 : 1;
+    const finished = p.until && (day >= p.until || (p.goal === 'loss' ? kg <= p.target : kg >= p.target));
+    const adjust = finished ? 1 : p.goal === 'loss' ? 0.93 : p.goal === 'gain' ? 1.05 : 1;
     const estimate = rest * factor * adjust;
     if (estimate >= 1500 && estimate <= 4500) base = Math.round(estimate);
     else flags.push('Расчёт выходит за рабочий диапазон приложения.');

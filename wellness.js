@@ -1,8 +1,9 @@
+import { validateGoal, progress, schedule } from './goals.js';
 import { FOODS, RECIPES } from './food-data.js';
 import { isoDay, validDay } from './journal.js?v=1.2.0';
 export const WELLNESS_KEY = 'forma-local-wellness-v1';
 import { slots, bans, eligible, preferences, dailyMenu } from './menu.js';
-import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js';
+import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js?v=13';
 import { BY_ID } from './exercises.js';
 const foodMap = new Map(FOODS.map((f) => [f.id, f]));
 const recipes = new Map(RECIPES.map((r) => [r.id, r]));
@@ -84,6 +85,10 @@ export function putProfile(state, v) {
     ...state,
     profile: {
       name,
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) ? v.time : '18:00',
+      ...(v.until && /^\d{4}-\d{2}-\d{2}$/.test(v.until)
+        ? { target: +v.target, weeks: +v.weeks, start: +v.start, until: v.until }
+        : {}),
       height: optional('height', 100, 250),
       age: optional('age', 18, 100),
       kcal: optional('kcal', 500, 10000),
@@ -116,6 +121,7 @@ export function readWellness(storage) {
     const pref = s.prefs;
     return {
       ...clean,
+      ...(s.water ? { water: s.water } : {}),
       weights: s.weights,
       meals: s.meals,
       ...(pref ? { prefs: preferences(pref.groups, pref.excluded, pref.favorites) } : {}),
@@ -196,10 +202,68 @@ export function createWellness({ storage, today, render, notice, history }) {
  <button class="primary">Сохранить и подобрать блюда</button>${state.prefs ? '<button type="button" class="secondary" data-action="cancel-prefs">Отмена</button>' : ''}</form>`
     );
   }
-  function dayInfo() {
-    const check = assessment(state, mealDay);
-    const w = history().find((w) => w.day === mealDay && !w.sample);
-    const plan = state.plans?.[mealDay];
+  function water() {
+    const n = state.water?.[today] || 0;
+    return `<div class="split"><h2>Вода</h2><strong aria-live="polite">${fmt(n * 250)} мл</strong></div>
+ <div class="sips" aria-hidden="true">${Array.from({ length: Math.min(12, Math.max(1, n)) }, (_, i) => `<i class="${i < n ? 'full' : ''}"></i>`).join('')}</div>
+ <div class="split"><button type="button" class="primary" data-action="drink">+ Стакан · 250 мл</button><button type="button" class="text-btn" data-action="undo-water" ${n ? '' : 'disabled'}>Отменить</button></div>`;
+  }
+  function planForm(plan, home = false) {
+    const labels = {
+      strength: 'Силовая',
+      walk: 'Ходьба',
+      run: 'Бег',
+      hike: 'Хайкинг',
+      swim: 'Плавание',
+      bike: 'Велосипед',
+      elliptical: 'Эллипс',
+      rowing: 'Гребля',
+    };
+    return `<form data-form="${home ? 'home-plan' : 'plan'}" class="form-grid">
+ <label>Занятие<select name="sport"><option value="">Снять свой план</option>${Object.entries(labels)
+   .map(([id, name]) => `<option value="${id}" ${plan?.id === id ? 'selected' : ''}>${name}</option>`)
+   .join('')}</select></label>
+ <label>Минуты<input type="number" required name="duration" min="1" max="300" value="${esc(plan?.minutes ?? 30)}"></label>
+ <label>Интенсивность<select name="effort">${[
+   ['light', 'Лёгкая'],
+   ['moderate', 'Умеренная'],
+   ['vigorous', 'Высокая'],
+ ]
+   .map(
+     ([v, l]) =>
+       `<option value="${v}" ${(plan?.intensity || 'moderate') === v ? 'selected' : ''}>${l}</option>`,
+   )
+   .join('')}</select></label>
+ <button class="secondary">Применить</button></form>`;
+  }
+  function dashboard() {
+    const info = dayInfo(today),
+      p = state.profile,
+      plan = schedule(state, history(), today);
+    const ideas = state.prefs
+      ? dailyMenu(state.prefs, today, info.check.allow ? p.goal : 'keep', info.target, recipeNutrition, shift)
+      : [];
+    return `<div class="daily"><section class="panel"><div class="split"><h2>Меню на день</h2><button class="text-btn" data-action="today-food">Питание ›</button></div>
+ ${
+   ideas.length
+     ? ideas
+         .map((i) => {
+           const eaten = state.meals.filter((m) => m.date === today && m.slot === i.slot);
+           return `<div class="log-row"><div><small>${slots[i.slot]}${eaten.length ? ' · записано' : ''}</small><strong>${eaten.length ? eaten.map((m) => esc(m.name)).join(', ') : esc(i.recipe?.name || 'Добавь своё блюдо')}</strong></div><b>${eaten.length ? Math.round(mealTotals(eaten).kcal) : i.recipe ? Math.round(i.macros.kcal) : ''}</b></div>`;
+         })
+         .join('') + '<p class="sub">Энергия в ккал · без отметки показан план</p>'
+     : '<p class="sub">Отметь любимые продукты и исключения, чтобы увидеть завтрак, обед, ужин и перекус.</p><button class="secondary wide" data-action="today-food">Подобрать меню</button>'
+ }
+ </section><div><section id="water" class="panel">${water()}</section>
+ <section class="panel"><p class="eyebrow">РАСПИСАНИЕ НА СЕГОДНЯ</p><h2>${plan.done || !plan.sport ? '' : esc(p.time || '18:00') + ' · '}${esc(plan.title)}</h2>
+ <p class="sub">${plan.note || ''} ${plan.done ? '' : 'Время можно изменить в профиле.'}</p>
+ <button class="primary wide" data-action="begin">${plan.done ? 'Посмотреть тренировку' : 'Записать тренировку сейчас'}</button>
+ ${plan.done ? '' : `<details><summary>Изменить занятие</summary>${planForm(info.plan, true)}</details>`}</section></div></div>`;
+  }
+  function dayInfo(date = mealDay) {
+    const check = assessment(state, date);
+    const w = history().find((w) => w.day === date && !w.sample);
+    const plan = state.plans?.[date];
     const active = w ? workoutEnergy(w, check.kg) : plan ? energy(plan.id, plan, check.kg) : null;
     const extra = Math.round(active?.net || 0);
     const manual =
@@ -225,37 +289,12 @@ export function createWellness({ storage, today, render, notice, history }) {
     const total = mealTotals(ideas.filter((i) => i.recipe).map((i) => i.macros));
     const incomplete =
       ideas.some((i) => !i.recipe) || (target && Math.abs(total.kcal - target) > target * 0.1);
-    const labels = {
-      strength: 'Силовая',
-      walk: 'Ходьба',
-      run: 'Бег',
-      hike: 'Хайкинг',
-      swim: 'Плавание',
-      bike: 'Велосипед',
-      elliptical: 'Эллипс',
-      rowing: 'Гребля',
-    };
     return `<section class="panel"><div class="panel-title"><h2>${w ? 'День тренировки' : plan ? 'Тренировка в плане' : 'Нагрузка за день'}</h2><button class="text-btn" data-action="prefs">Предпочтения</button></div>
  ${
    w
      ? `<p class="sub">Учтена запись из журнала. ${!active ? 'Для оценки нужны вес на эту дату и длительность нагрузки.' : ''}</p>`
      : `<details ${plan ? 'open' : ''}><summary>Запланировать тренировку</summary>
- <form data-form="plan" class="form-grid">
- <label>Занятие<select name="sport"><option value="">Без тренировки</option>${Object.entries(labels)
-   .map(([id, name]) => `<option value="${id}" ${plan?.id === id ? 'selected' : ''}>${name}</option>`)
-   .join('')}</select></label>
- <label>Минуты<input type="number" required name="duration" min="1" max="300" value="${esc(plan?.minutes ?? 30)}"></label>
- <label>Интенсивность<select name="effort">${[
-   ['light', 'Лёгкая'],
-   ['moderate', 'Умеренная'],
-   ['vigorous', 'Высокая'],
- ]
-   .map(
-     ([v, l]) =>
-       `<option value="${v}" ${(plan?.intensity || 'moderate') === v ? 'selected' : ''}>${l}</option>`,
-   )
-   .join('')}</select></label>
- <button class="secondary">Применить</button></form><p class="sub">После завершения занятия запись из журнала заменит план в расчёте.</p></details>`
+ ${planForm(plan)}<p class="sub">После завершения занятия запись из журнала заменит план в расчёте.</p></details>`
  }
  <p class="callout">${manual ? 'Задан свой ориентир на весь день. Нагрузка повторно не прибавляется.' : target ? `${extra ? 'Базовый день · ' + fmt(check.base) + ' ккал. Нагрузка сверх покоя · +' + fmt(extra) + ' ккал. Итого ≈ ' + fmt(target) + ' ккал.' : 'День без учтённой нагрузки · ≈ ' + fmt(target) + ' ккал.'}` : check.flags.length ? check.flags.join(' ') + ' Порции стандартные. Изменение веса и нагрузку обсуди с врачом.' : 'Для расчёта укажи параметры в профиле, включая пол и вес на выбранную дату. Пока показаны обычные порции.'}</p>
  ${!target ? '<button class="text-btn" data-nav="profile">Перейти в профиль<i class="forward" aria-hidden="true"></i></button>' : ''}</section>
@@ -385,11 +424,17 @@ export function createWellness({ storage, today, render, notice, history }) {
  ${select('sex', 'Пол для расчёта', { '': 'Не указывать', f: 'Женский', m: 'Мужской' })}</div>
  <p class="sub">Изменённый вес обновляет запись за сегодня. Для повторного замера без изменений перейди в раздел «Вес».</p>
  ${select('goal', 'Цель', { keep: 'Поддержание веса', gain: 'Набор мышечной массы', loss: 'Снижение веса', stamina: 'Выносливость' })}
+ <fieldset id="deadline" ${['loss', 'gain'].includes(p.goal) ? '' : 'hidden disabled'}><legend>Цель по весу</legend>
+ <div class="form-grid"><label>Целевой вес, кг<input required name="target" type="number" step="0.1" min="25" max="350" value="${p.target || ''}"></label>
+ <label>Срок, недель<input name="weeks" required type="number" min="1" max="520" value="${p.weeks || ''}"></label></div>
+ <p class="sub">Срок относится к весу тела. Прирост чистой мышечной массы предсказать нельзя. Проверка срока не гарантирует результат.</p>
+ <p class="sub">${progress(state, today)}</p><input type="hidden" name="restart" value=""></fieldset>
+ <label>Удобное время тренировки<input type="time" required name="time" value="${p.time || '18:00'}"></label>
  ${select('activity', 'Обычный день без тренировок', { low: 'В основном сижу', medium: 'Часто хожу', high: 'Физическая работа' })}
  <div class="form-grid">${select('level', 'Опыт', { new: 'Начинаю', trained: 'Тренируюсь регулярно' })}${select('place', 'Где занимаешься', { gym: 'В зале', home: 'Дома' })}</div>
  <label class="choice"><input type="checkbox" name="caution" ${p.caution ? 'checked' : ''}>Есть ограничения по здоровью, беременность, грудное вскармливание, расстройство пищевого поведения или непреднамеренное изменение веса</label>
  <details ${p.kcal ? 'open' : ''}><summary>Свой ориентир на весь день</summary><label>Ккал с учётом тренировок<input type="number" name="kcal" value="${p.kcal}" min="500" max="10000" placeholder="Автоматически"></label><p class="sub">Заменяет авторасчёт. Вне диапазона 1500–4500 или при ограничениях для подбора порций не применяется.</p></details>
- <button class="primary">Сохранить профиль</button></form></section>
+ <div role="alert" id="goal-error"></div><button class="primary">Сохранить профиль</button></form></section>
  <div class="rail"><section class="panel"><p class="eyebrow">ИНДЕКС МАССЫ ТЕЛА</p><div class="bmi">${a.bmi ? fmt(a.bmi) : 'Нет данных'}</div>
  <p class="sub">${a.bmi ? 'Вес, кг / рост², м². ИМТ не различает мышцы и жировую ткань.' : 'Заполни рост и вес. Интерпретация ИМТ доступна с 20 лет.'}</p>
  ${a.flags.length ? `<p class="callout">${a.flags.join(' ')} Это ограничение автоматического подбора в FORMA. ИМТ сам по себе не устанавливает диагноз и не запрещает менять вес. Согласуй цель с врачом.</p>` : ''}
@@ -406,6 +451,16 @@ export function createWellness({ storage, today, render, notice, history }) {
       return state;
     },
     coach,
+    dashboard,
+    resetMealDay() {
+      mealDay = today;
+      editing = false;
+    },
+    drink(delta) {
+      const n = Math.max(0, (Number(state.water?.[today]) || 0) + delta);
+      save({ ...state, water: { ...state.water, [today]: n } });
+      document.querySelector('#water').innerHTML = water();
+    },
     rollover(d, busy = false) {
       today = d;
       if (!busy) mealDay = d;
@@ -426,10 +481,11 @@ export function createWellness({ storage, today, render, notice, history }) {
         notice('Предпочтения сохранены');
         return true;
       }
-      if (form.dataset.form === 'plan') {
+      if (['plan', 'home-plan'].includes(form.dataset.form)) {
+        const onDay = form.dataset.form === 'plan' ? mealDay : today;
         const plans = { ...state.plans };
-        if (!v.sport) delete plans[mealDay];
-        else plans[mealDay] = { id: v.sport, minutes: num(v.duration, 1, 300), intensity: v.effort };
+        if (!v.sport) delete plans[onDay];
+        else plans[onDay] = { id: v.sport, minutes: num(v.duration, 1, 300), intensity: v.effort };
         save({ ...state, plans });
         render();
         notice('План обновлён');
@@ -442,7 +498,24 @@ export function createWellness({ storage, today, render, notice, history }) {
           next = putWeight(state, v, today);
           break;
         case 'profile':
-          next = putProfile(state, v);
+          const result = validateGoal(v, today, v.restart ? {} : state.profile);
+          if (result.error) {
+            const box = form.querySelector('#goal-error');
+            box.innerHTML =
+              '<div class="callout">Профиль не сохранён. ' +
+              result.error +
+              (result.minimum
+                ? '<button class="secondary wide" type="button" data-action="adjust" data-id="' +
+                  result.minimum +
+                  '">Подставить срок · ' +
+                  result.minimum +
+                  ' нед.</button>'
+                : '') +
+              '</div>';
+            box.scrollIntoView({ block: 'center' });
+            return true;
+          }
+          next = putProfile(state, { ...v, ...result.goalData });
           if (v.kg && +v.kg !== weightAt(state, today))
             next = putWeight(next, { date: today, kg: v.kg }, today);
           break;
@@ -471,6 +544,13 @@ export function createWellness({ storage, today, render, notice, history }) {
         window.scrollTo(0, 0);
         return true;
       }
+      if (a === 'adjust') {
+        document.querySelector('[name=weeks]').value = id;
+        document.querySelector('[name=restart]').value = 'yes';
+        document.querySelector('#goal-error').textContent =
+          'Срок обновлён. Сохрани профиль для повторной проверки.';
+        return true;
+      }
       if (a === 'shuffle') {
         shift++;
         render();
@@ -488,6 +568,12 @@ export function createWellness({ storage, today, render, notice, history }) {
       return true;
     },
     change(el) {
+      if (el.name === 'goal') {
+        const box = document.querySelector('#deadline');
+        box.hidden = box.disabled = !['loss', 'gain'].includes(el.value);
+        document.querySelector('#goal-error').textContent = '';
+        return true;
+      }
       if (el.id === 'meal-day') {
         mealDay = day(el.value, today);
         shift = 0;
