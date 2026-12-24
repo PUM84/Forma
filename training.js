@@ -1,3 +1,4 @@
+import { policy } from './bmi.js';
 import { BY_ID } from './exercises.js';
 import { offsetDay } from './journal.js?v=1.2.0';
 
@@ -85,26 +86,33 @@ export function weekEnd(day) {
 export function assessment(state, day) {
   const p = state.profile,
     kg = weightAt(state, day);
-  const bmi = kg && p.height && p.age >= 20 ? kg / (p.height / 100) ** 2 : null;
+  const b = policy(p, kg),
+    { bmi } = b;
   const flags = [];
   if (p.caution) flags.push('Отмечены ограничения по здоровью.');
   if (p.age && (p.age < 20 || p.age >= 65)) flags.push('Автоплан рассчитан на возраст от 20 до 64 лет.');
-  if (bmi && (bmi < 18.5 || bmi >= 30)) flags.push('ИМТ ' + (bmi < 18.5 ? 'ниже 18,5' : 'от 30') + '.');
-  if (bmi >= 18.5 && bmi < 25 && p.goal === 'loss')
-    flags.push('При ИМТ в обычном диапазоне автоматическое снижение веса отключено.');
+  if (b.notice) flags.push(b.notice);
   const ready = !!(bmi && p.goal && p.activity && p.level);
-  const allow = ready && !flags.length;
+  const allow = ready && !b.limited && b.valid;
   let base = null;
-  if (allow && p.sex) {
+  if (allow && p.sex && b.numeric) {
     const rest = 10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
     const factor = { low: 1.25, medium: 1.45, high: 1.65 }[p.activity];
     const finished = p.until && (day >= p.until || (p.goal === 'loss' ? kg <= p.target : kg >= p.target));
-    const adjust = finished ? 1 : p.goal === 'loss' ? 0.93 : p.goal === 'gain' ? 1.05 : 1;
+    const adjust =
+      finished || !p.until || policy(p, p.target).band !== 'normal'
+        ? 1
+        : p.goal === 'loss'
+          ? 0.93
+          : p.goal === 'gain'
+            ? 1.05
+            : 1;
     const estimate = rest * factor * adjust;
     if (estimate >= 1500 && estimate <= 4500) base = Math.round(estimate);
     else flags.push('Расчёт выходит за рабочий диапазон приложения.');
   }
-  return { bmi, kg, flags, base, ready, allow: allow && !flags.length };
+  const mode = !allow ? 'keep' : b.band === 'low' ? 'restore' : b.band === 'high' ? 'balanced' : p.goal;
+  return { ...b, kg, flags, base, ready, allow, mode };
 }
 export function sessionPlan(state, day) {
   const p = state.profile,
@@ -112,6 +120,29 @@ export function sessionPlan(state, day) {
   if (!check.allow) return null;
   const start = p.level === 'new',
     home = p.place === 'home';
+  if (check.outside) {
+    const low = check.band === 'low';
+    const ids = low
+      ? home
+        ? ['squat', 'pushup']
+        : ['machinepress', 'row']
+      : home
+        ? ['pushup', 'squat']
+        : ['row', 'machinepress'];
+    const walk = {
+      id: 'walk',
+      dose: low
+        ? 'Короткая разминка без утомления'
+        : start
+          ? '5 мин в лёгком темпе'
+          : '10 мин в лёгком темпе',
+    };
+    const easy = ids.map((id) => ({
+      id,
+      dose: low ? 'Пробный подход без утомления' : 'Лёгкий подход с опорой',
+    }));
+    return low ? [...easy, walk] : [walk, ...easy];
+  }
   const cardio = p.goal === 'stamina' || p.goal === 'loss';
   const strength = home ? ['squat', 'pushup', 'bridge'] : ['legpress', 'machinepress', 'row'];
   const ids = cardio ? ['walk', ...strength] : [...strength, 'walk'];

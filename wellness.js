@@ -1,9 +1,10 @@
-import { validateGoal, progress, schedule } from './goals.js';
+import { normalizeProfile } from './bmi.js';
+import { validateGoal, progress, schedule } from './goals.js?v=14';
 import { FOODS, RECIPES } from './food-data.js';
 import { isoDay, validDay } from './journal.js?v=1.2.0';
 export const WELLNESS_KEY = 'forma-local-wellness-v1';
-import { slots, bans, eligible, preferences, dailyMenu } from './menu.js';
-import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js?v=13';
+import { slots, bans, eligible, preferences, dailyMenu } from './menu.js?v=14';
+import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js?v=14';
 import { BY_ID } from './exercises.js';
 const foodMap = new Map(FOODS.map((f) => [f.id, f]));
 const recipes = new Map(RECIPES.map((r) => [r.id, r]));
@@ -139,7 +140,10 @@ export function createWellness({ storage, today, render, notice, history }) {
     limit = 18,
     editing = false,
     shift = 0;
+  const cleanGoals = (data) => ({ ...data, profile: normalizeProfile(data.profile, weightAt(data, today)) });
+  state = cleanGoals(state);
   const save = (next) => {
+    next = cleanGoals(next);
     if (state.readError)
       throw Error('Не удалось прочитать данные профиля. Запись отключена, чтобы сохранить прежние данные.');
     storage.setItem(WELLNESS_KEY, JSON.stringify(next));
@@ -241,7 +245,7 @@ export function createWellness({ storage, today, render, notice, history }) {
       p = state.profile,
       plan = schedule(state, history(), today);
     const ideas = state.prefs
-      ? dailyMenu(state.prefs, today, info.check.allow ? p.goal : 'keep', info.target, recipeNutrition, shift)
+      ? dailyMenu(state.prefs, today, info.check.mode, info.target, recipeNutrition, shift)
       : [];
     return `<div class="daily"><section class="panel"><div class="split"><h2>Меню на день</h2><button class="text-btn" data-action="today-food">Питание ›</button></div>
  ${
@@ -267,7 +271,9 @@ export function createWellness({ storage, today, render, notice, history }) {
     const active = w ? workoutEnergy(w, check.kg) : plan ? energy(plan.id, plan, check.kg) : null;
     const extra = Math.round(active?.net || 0);
     const manual =
-      check.allow && state.profile.kcal >= 1500 && state.profile.kcal <= 4500 ? state.profile.kcal : null;
+      check.numeric && check.allow && state.profile.kcal >= 1500 && state.profile.kcal <= 4500
+        ? state.profile.kcal
+        : null;
     const estimate = check.base ? check.base + extra : null;
     const target = manual || (estimate <= 4500 ? estimate : null);
     if (!manual && estimate > 4500)
@@ -278,14 +284,7 @@ export function createWellness({ storage, today, render, notice, history }) {
   }
   function suggestions(info, rows) {
     const { check, w, plan, extra, target, manual, active } = info;
-    const ideas = dailyMenu(
-      state.prefs,
-      mealDay,
-      check.allow ? state.profile.goal : 'keep',
-      target,
-      recipeNutrition,
-      shift,
-    );
+    const ideas = dailyMenu(state.prefs, mealDay, check.mode, target, recipeNutrition, shift);
     const total = mealTotals(ideas.filter((i) => i.recipe).map((i) => i.macros));
     const incomplete =
       ideas.some((i) => !i.recipe) || (target && Math.abs(total.kcal - target) > target * 0.1);
@@ -296,6 +295,7 @@ export function createWellness({ storage, today, render, notice, history }) {
      : `<details ${plan ? 'open' : ''}><summary>Запланировать тренировку</summary>
  ${planForm(plan)}<p class="sub">После завершения занятия запись из журнала заменит план в расчёте.</p></details>`
  }
+ ${check.mode === 'restore' ? '<p class="callout">Регулярное питание · в приоритете более питательные блюда с белком и перекус. Порции согласуй с врачом.</p>' : check.mode === 'balanced' ? '<p class="callout">Сбалансированное меню · в приоритете блюда с овощами и источниками белка. Автоматический дефицит отключён.</p>' : ''}
  <p class="callout">${manual ? 'Задан свой ориентир на весь день. Нагрузка повторно не прибавляется.' : target ? `${extra ? 'Базовый день · ' + fmt(check.base) + ' ккал. Нагрузка сверх покоя · +' + fmt(extra) + ' ккал. Итого ≈ ' + fmt(target) + ' ккал.' : 'День без учтённой нагрузки · ≈ ' + fmt(target) + ' ккал.'}` : check.flags.length ? check.flags.join(' ') + ' Порции стандартные. Изменение веса и нагрузку обсуди с врачом.' : 'Для расчёта укажи параметры в профиле, включая пол и вес на выбранную дату. Пока показаны обычные порции.'}</p>
  ${!target ? '<button class="text-btn" data-nav="profile">Перейти в профиль<i class="forward" aria-hidden="true"></i></button>' : ''}</section>
  <section class="panel"><div class="panel-title"><div><h2>Меню на день</h2><p class="sub">${incomplete ? 'Частичный подбор' : 'Весь вариант'} · ${macroText(total)}. ${incomplete ? 'Набор блюд не покрывает ориентир точно. Скорректируй порции в каталоге.' : 'Блюда не записываются автоматически.'}</p></div><button class="secondary" data-action="shuffle">Заменить</button></div>
@@ -401,13 +401,14 @@ export function createWellness({ storage, today, render, notice, history }) {
     if (!plan)
       return `<div class="callout">${a.flags.length ? 'Обсуди с врачом подходящую нагрузку и изменение веса. Индивидуальный план приостановлен.' : 'Заполни профиль для подбора упражнений.'} <button class="text-btn" data-nav="profile">Профиль<i class="forward" aria-hidden="true"></i></button></div>`;
     return `<details class="callout"><summary>Тренировка по профилю</summary>
- <p>Пример одного занятия. Сначала разомнись в лёгком темпе. Выбирай нагрузку, при которой сохраняешь технику и можешь сделать ещё пару повторений. При боли остановись.</p>
+ <p>${a.outside ? 'Пример для обсуждения с врачом. Начинай только после согласования.' : 'Пример одного занятия.'} Сначала разомнись в лёгком темпе. Выбирай нагрузку, при которой сохраняешь технику и можешь сделать ещё пару повторений. При боли остановись.</p>
  ${plan.map((item) => `<div class="log-row"><button class="text-btn" data-action="guide" data-id="${item.id}">${BY_ID[item.id].name}</button><span>${item.dose}</span></div>`).join('')}
  <button class="secondary wide" data-action="use-plan">Добавить в тренировку</button></details>`;
   }
   function profile() {
     const p = state.profile,
       a = assessment(state, today);
+    const complete = !!(p.age && p.height && a.kg);
     const select = (key, label, values) =>
       `<label>${label}<select name="${key}">${Object.entries(values)
         .map(([v, l]) => `<option value="${v}" ${p[key] === v ? 'selected' : ''}>${l}</option>`)
@@ -415,31 +416,46 @@ export function createWellness({ storage, today, render, notice, history }) {
     return (
       heading('06 / ПРОФИЛЬ', 'Твои параметры', 'Изменения сохраняются только в этом браузере.') +
       `
- <div class="workspace wellness-workspace"><section class="panel"><h2>Параметры и цель</h2>
- <form data-form="profile" class="stack-form">
+ <div class="workspace wellness-workspace"><section class="panel"><h2>1. Твои данные</h2>
+ <form data-form="basics" class="stack-form">
  <label>Имя (необязательно)<input name="name" value="${esc(p.name)}" maxlength="60" autocomplete="off"></label>
  <div class="form-grid"><label>Рост, см<input type="number" name="height" value="${p.height}" min="100" max="250" step="0.1" required></label>
  <label>Вес, кг<input type="number" name="kg" value="${a.kg ?? ''}" min="25" max="350" step="0.1" required></label>
  <label>Возраст, лет<input type="number" name="age" value="${p.age}" min="18" max="100" required></label>
  ${select('sex', 'Пол для расчёта', { '': 'Не указывать', f: 'Женский', m: 'Мужской' })}</div>
  <p class="sub">Изменённый вес обновляет запись за сегодня. Для повторного замера без изменений перейди в раздел «Вес».</p>
- ${select('goal', 'Цель', { keep: 'Поддержание веса', gain: 'Набор мышечной массы', loss: 'Снижение веса', stamina: 'Выносливость' })}
+ <label class="choice"><input type="checkbox" name="caution" ${p.caution ? 'checked' : ''}>Есть ограничения по здоровью, беременность, грудное вскармливание, расстройство пищевого поведения или непреднамеренное изменение веса</label>
+ <button class="primary">Сохранить данные</button></form>
+ <div id="goal-step"><h2>2. Твоя цель</h2>
+ ${
+   !complete
+     ? '<p class="sub">Сначала сохрани рост, вес и возраст.</p>'
+     : `
+ <p class="callout" role="status">${a.bmi ? 'ИМТ · ' + fmt(a.bmi) + '. ' : ''}${a.flags.join(' ') || 'ИМТ в обычном диапазоне. Для набора и снижения укажи желаемый вес и срок.'}</p>
+ <form data-form="profile" class="stack-form">
+ ${select('goal', 'Цель', a.choices)}
+ ${
+   a.numeric
+     ? `
  <fieldset id="deadline" ${['loss', 'gain'].includes(p.goal) ? '' : 'hidden disabled'}><legend>Цель по весу</legend>
  <div class="form-grid"><label>Целевой вес, кг<input required name="target" type="number" step="0.1" min="25" max="350" value="${p.target || ''}"></label>
  <label>Срок, недель<input name="weeks" required type="number" min="1" max="520" value="${p.weeks || ''}"></label></div>
  <p class="sub">Срок относится к весу тела. Прирост чистой мышечной массы предсказать нельзя. Проверка срока не гарантирует результат.</p>
- <p class="sub">${progress(state, today)}</p><input type="hidden" name="restart" value=""></fieldset>
+ <p class="sub">${progress(state, today)}</p><input type="hidden" name="restart" value=""></fieldset>`
+     : ''
+ }
  <label>Удобное время тренировки<input type="time" required name="time" value="${p.time || '18:00'}"></label>
  ${select('activity', 'Обычный день без тренировок', { low: 'В основном сижу', medium: 'Часто хожу', high: 'Физическая работа' })}
  <div class="form-grid">${select('level', 'Опыт', { new: 'Начинаю', trained: 'Тренируюсь регулярно' })}${select('place', 'Где занимаешься', { gym: 'В зале', home: 'Дома' })}</div>
- <label class="choice"><input type="checkbox" name="caution" ${p.caution ? 'checked' : ''}>Есть ограничения по здоровью, беременность, грудное вскармливание, расстройство пищевого поведения или непреднамеренное изменение веса</label>
- <details ${p.kcal ? 'open' : ''}><summary>Свой ориентир на весь день</summary><label>Ккал с учётом тренировок<input type="number" name="kcal" value="${p.kcal}" min="500" max="10000" placeholder="Автоматически"></label><p class="sub">Заменяет авторасчёт. Вне диапазона 1500–4500 или при ограничениях для подбора порций не применяется.</p></details>
- <div role="alert" id="goal-error"></div><button class="primary">Сохранить профиль</button></form></section>
+
+ ${a.numeric ? `<details ${p.kcal ? 'open' : ''}><summary>Свой ориентир на весь день</summary><label>Ккал с учётом тренировок<input type="number" name="kcal" value="${p.kcal}" min="500" max="10000" placeholder="Автоматически"></label><p class="sub">Заменяет авторасчёт. Вне диапазона 1500–4500 или при ограничениях для подбора порций не применяется.</p></details>` : ''}
+ <div role="alert" id="goal-error"></div><button class="primary">Сохранить цель</button></form>`
+ }</div></section>
  <div class="rail"><section class="panel"><p class="eyebrow">ИНДЕКС МАССЫ ТЕЛА</p><div class="bmi">${a.bmi ? fmt(a.bmi) : 'Нет данных'}</div>
  <p class="sub">${a.bmi ? 'Вес, кг / рост², м². ИМТ не различает мышцы и жировую ткань.' : 'Заполни рост и вес. Интерпретация ИМТ доступна с 20 лет.'}</p>
  ${a.flags.length ? `<p class="callout">${a.flags.join(' ')} Это ограничение автоматического подбора в FORMA. ИМТ сам по себе не устанавливает диагноз и не запрещает менять вес. Согласуй цель с врачом.</p>` : ''}
  ${a.base && !p.kcal ? `<h3>≈ ${fmt(a.base)} ккал</h3><p class="sub">Оценка на день без тренировки. Фактическая потребность может отличаться.</p>` : ''}
- <details><summary>Как считаем</summary><p>Для взрослых от 20 до 64 лет оцениваем обмен в покое по Миффлину и Сан Жеору. Умножаем на условный коэффициент повседневной активности 1,25 / 1,45 / 1,65. В модели меню для набора добавляем 5%, для снижения при ИМТ от 25 до менее 30 вычитаем 7%. Это настройки приложения, точность индивидуально не проверена.</p><p>Расход за занятие ≈ MET × вес в кг × часы. Для меню вычитаем 1 MET покоя. Интенсивность выбираешь сам. Рост входит в расчёт суточной потребности. Для MET используем массу тела и длительность нагрузки.</p><a href="https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html" target="_blank" rel="noreferrer">CDC</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noreferrer">Mifflin et al.</a> · <a href="https://pacompendium.com/" target="_blank" rel="noreferrer">Compendium 2024</a></details></section>
+ <details><summary>Как считаем</summary><p>Для взрослых от 20 до 64 лет оцениваем обмен в покое по Миффлину и Сан Жеору. Умножаем на условный коэффициент повседневной активности 1,25 / 1,45 / 1,65. В модели меню для набора добавляем 5%, для снижения вычитаем 7%. Поправки применяются только при сохранённой числовой цели и ИМТ от 18,5 до менее 25. Это настройки приложения, точность индивидуально не проверена.</p><p>Расход за занятие ≈ MET × вес в кг × часы. Для меню вычитаем 1 MET покоя. Интенсивность выбираешь сам. Рост входит в расчёт суточной потребности. Для MET используем массу тела и длительность нагрузки.</p><a href="https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html" target="_blank" rel="noreferrer">CDC</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noreferrer">Mifflin et al.</a> · <a href="https://pacompendium.com/" target="_blank" rel="noreferrer">Compendium 2024</a></details></section>
  <section class="panel"><h2>С чего начать</h2>
  <p class="sub">${a.flags.length ? 'Обсуди с врачом короткие прогулки по ровной поверхности и вставания с устойчивого стула без отягощений. Если лёгкая нагрузка разрешена, сохраняй темп, при котором легко говорить. Вес отягощений и длительность подбирают индивидуально.' : 'В журнале доступен пример занятия по цели, опыту и месту тренировки. Начни с лёгкой разминки и избегай движений через боль.'}</p>
  <p class="sub">Для обычного рациона сочетай овощи, крупы и доступный источник белка, например бобовые, рыбу или яйца с учётом переносимости. При назначенной диете следуй указаниям врача.</p><button class="text-btn" data-nav="journal">Открыть журнал<i class="forward" aria-hidden="true"></i></button></section>
@@ -468,6 +484,16 @@ export function createWellness({ storage, today, render, notice, history }) {
     },
     render: (p) => (p === 'food' ? food() : p === 'weight' ? weight() : profile()),
     submit(form, v) {
+      if (form.dataset.form === 'basics') {
+        const next = putProfile(state, { ...state.profile, ...v, caution: !!v.caution });
+        if (!next.profile.height || !Number.isInteger(next.profile.age))
+          throw Error('Проверь рост и возраст.');
+        save(+v.kg === weightAt(state, today) ? next : putWeight(next, { date: today, kg: v.kg }, today));
+        render();
+        document.querySelector('#goal-step').scrollIntoView({ block: 'center' });
+        notice('Данные сохранены. Выбери цель.');
+        return true;
+      }
       if (form.dataset.form === 'survey') {
         const data = new FormData(form);
         save({
@@ -498,11 +524,13 @@ export function createWellness({ storage, today, render, notice, history }) {
           next = putWeight(state, v, today);
           break;
         case 'profile':
+          const { height, age, name, sex, caution } = state.profile;
+          v = { ...v, height, age, name, sex, caution, kg: weightAt(state, today) };
           const result = validateGoal(v, today, v.restart ? {} : state.profile);
           if (result.error) {
             const box = form.querySelector('#goal-error');
             box.innerHTML =
-              '<div class="callout">Профиль не сохранён. ' +
+              '<div class="callout">Цель не сохранена. ' +
               result.error +
               (result.minimum
                 ? '<button class="secondary wide" type="button" data-action="adjust" data-id="' +
@@ -568,9 +596,10 @@ export function createWellness({ storage, today, render, notice, history }) {
       return true;
     },
     change(el) {
+      if (el.form?.dataset.form === 'basics') return true;
       if (el.name === 'goal') {
         const box = document.querySelector('#deadline');
-        box.hidden = box.disabled = !['loss', 'gain'].includes(el.value);
+        if (box) box.hidden = box.disabled = !['loss', 'gain'].includes(el.value);
         document.querySelector('#goal-error').textContent = '';
         return true;
       }
@@ -589,6 +618,11 @@ export function createWellness({ storage, today, render, notice, history }) {
       return false;
     },
     input(el) {
+      if (el.form?.dataset.form === 'basics') {
+        const step = document.querySelector('#goal-step');
+        step.innerHTML = '<p class="callout">Сохрани данные, чтобы обновить список целей.</p>';
+        return true;
+      }
       if (el.id !== 'food-search') return false;
       query = el.value;
       limit = 18;

@@ -1,6 +1,13 @@
+import { policy } from './bmi.js';
 import { offsetDay } from './journal.js?v=1.2.0';
-import { assessment, weightAt, isStrength } from './training.js?v=13';
+import { assessment, weightAt, isStrength } from './training.js?v=14';
 export function validateGoal(v, day, old = {}) {
+  const b = policy(v, +v.kg);
+  if (!b.valid) return { error: 'Эта цель недоступна при текущих параметрах.' };
+  if (!b.numeric)
+    return v.target || v.weeks
+      ? { error: 'Для этого профиля доступна только цель без веса и срока.' }
+      : { goalData: null };
   const loss = v.goal === 'loss';
   if (!loss && v.goal !== 'gain') return { goalData: null };
   const kg = Number(v.kg),
@@ -14,18 +21,9 @@ export function validateGoal(v, day, old = {}) {
     return {
       error: loss ? 'Целевой вес должен быть меньше текущего.' : 'Целевой вес должен быть больше текущего.',
     };
-  if (
-    v.caution ||
-    !(v.age >= 20 && v.age < 65) ||
-    kg / height < 18.5 ||
-    kg / height >= 30 ||
-    (loss && kg / height < 25) ||
-    target / height < 18.5 ||
-    target / height >= 30
-  )
+  if (policy(v, target).band !== 'normal')
     return {
-      error:
-        'Для этих параметров FORMA не рассчитывает срок. Обсуди цель с врачом. Для ведения дневника выбери поддержание веса.',
+      error: 'Выбери вес, при котором ИМТ останется в диапазоне от 18,5 включительно до 25 исключительно.',
     };
   if (delta > kg * 0.1 + 1e-8)
     return {
@@ -75,6 +73,20 @@ export function schedule(data, history, day) {
     return { title: 'Свободный день', note: 'Проверь параметры в профиле для подбора нагрузки.' };
   const dow = new Date(day + 'T12:00:00').getDay();
   const yesterday = history.find((w) => w.day === offsetDay(day, -1));
+  const check = assessment(data, day);
+  if (check.outside) {
+    const low = check.band === 'low';
+    const note = 'Пример после согласования с врачом. Остановись при недомогании.';
+    if ([1, 4].includes(dow) && !yesterday?.exercises.some((e) => isStrength(e.id)))
+      return { title: low ? 'Лёгкая силовая без утомления' : 'Упражнения с опорой', sport: 'strength', note };
+    if (!low && [2, 5, 6].includes(dow)) return { title: 'Спокойная ходьба', sport: 'walk', note };
+    return {
+      title: 'Восстановление',
+      note: low
+        ? 'Сохраняй регулярные приёмы пищи. Не увеличивай нагрузку без согласования.'
+        : 'Оставь время на отдых.',
+    };
+  }
   const strength = [1, 4, ...(p.goal === 'gain' && p.level === 'trained' ? [6] : [])].includes(dow);
   if (strength && !yesterday?.exercises.some((e) => isStrength(e.id)))
     return { title: p.place === 'home' ? 'Силовая дома' : 'Силовая в зале', sport: 'strength' };
@@ -92,7 +104,7 @@ export function schedule(data, history, day) {
 export function progress(data, day) {
   const p = data.profile,
     kg = weightAt(data, day);
-  if (!p.until || !kg) return '';
+  if (!p.until || !kg || !policy(p, kg).numeric) return '';
   const remaining = (p.target - kg) * (p.goal === 'loss' ? -1 : 1);
   return (
     'Цель · ' +
@@ -116,6 +128,10 @@ export function nextStep(data, r, prev) {
     .reduce((n, x) => n + x.data.reduce((a, b) => a + b), 0);
   if (!check.allow)
     return 'Проверь профиль и актуальный вес. При ограничениях обсуди нагрузку со специалистом.';
+  if (check.outside)
+    return check.band === 'low'
+      ? 'Отмечай регулярность питания и самочувствие. Обсуди с врачом восстановление веса и переносимость силовых упражнений.'
+      : 'Сравни самочувствие после прогулок. Если врач разрешил нагрузку, повтори комфортный объём без ускорения.';
   if (!r.count)
     return 'Начни с одного посильного занятия из расписания. Запиши результат, чтобы сравнить недели.';
   if (p.goal === 'gain')

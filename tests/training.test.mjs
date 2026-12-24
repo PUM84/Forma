@@ -56,16 +56,14 @@ test('ограничения при расчёте целей', () => {
     { age: 19 },
     { age: 65 },
     { caution: true },
-    { height: 210 },
     { height: 150 },
-    { goal: 'loss' },
   ]) {
     const alt = { ...s, profile: { ...s.profile, ...patch } };
     assert.equal(assessment(alt, d).base, null);
     assert.equal(sessionPlan(alt, d), null);
   }
   assert.equal(assessment({ ...s, weights: [] }, d).base, null);
-  assert.ok(assessment({ ...s, profile: { ...s.profile, goal: 'loss', height: 169 } }, d).base);
+  assert.ok(assessment({ ...s, profile: { ...s.profile, goal: 'loss', height: 180 } }, d).base);
 });
 test('учёт исключений, порций, даты и пустого каталога', () => {
   const prefs = preferences(['Орехи', 'Арахис', 'Рыба', 'Морепродукты'], ['egg'], ['nuts', 'egg', 'rice']);

@@ -41,7 +41,29 @@ export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0) {
         const fraction = (n.p * 4) / n.kcal;
         const proteinGap = Math.abs(fraction - (goal === 'gain' ? 0.23 : goal === 'loss' ? 0.21 : 0.18));
         const liked = Object.keys(r.items).filter((k) => prefs.favorites.includes(k)).length;
-        return { r, n, score: fit + proteinGap * 3 - liked * 0.45 };
+        const vegetables = [
+          'broccoli',
+          'tomato',
+          'cucumber',
+          'carrot',
+          'cabbage',
+          'pepper',
+          'spinach',
+          'zucchini',
+          'lettuce',
+          'cauliflower',
+          'pumpkin',
+          'beet',
+          'green_beans',
+        ];
+        const veg = Object.keys(r.items).some((id) => vegetables.includes(id));
+        const focus =
+          goal === 'restore'
+            ? -Math.min(n.kcal / 700, 1) - Math.min(n.p / 45, 0.5)
+            : goal === 'balanced'
+              ? -(veg ? 0.7 : 0) - Math.min(n.p / 50, 0.5)
+              : 0;
+        return { r, n, score: focus + fit + proteinGap * 3 - liked * 0.45 };
       })
       .sort((a, b) => a.score - b.score);
     if (!pool.length) return { slot };

@@ -1,4 +1,4 @@
-import { progress, nextStep, schedule } from './goals.js';
+import { progress, nextStep, schedule } from './goals.js?v=14';
 import { guide } from './technique.js';
 import {
   report,
@@ -8,7 +8,7 @@ import {
   workoutEnergy,
   isStrength,
   sessionPlan,
-} from './training.js?v=13';
+} from './training.js?v=14';
 import { offsetDay } from './journal.js?v=1.2.0';
 import { EXERCISES, BY_ID, TYPES, INTENSITIES } from './exercises.js';
 import {
@@ -24,7 +24,7 @@ import {
   summarize,
   validDay,
 } from './journal.js?v=1.2.0';
-import { createWellness } from './wellness.js?v=13';
+import { createWellness } from './wellness.js?v=14';
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
   String(s ?? '').replace(
