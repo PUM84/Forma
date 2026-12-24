@@ -54,7 +54,7 @@ export function complete(state,draft,today=isoDay(),makeId=()=>crypto.randomUUID
 export function removeWorkout(state,id){return {...state,history:state.history.filter(w=>w.id!==id)}}
 export function summarize(workout){
  let seconds=0,sets=0,volume=0,distance=0;
- for(const e of workout.exercises)for(const s of e.sets){sets++;seconds+=s.seconds??s.minutes*60;volume+=(s.reps??0)*(s.kg??0);distance+=s.distance_km??0}
+ for(const e of workout.exercises)for(const s of e.sets){sets++;seconds+=BY_ID[e.id].type==='time'?s.seconds:BY_ID[e.id].type==='distance'?s.minutes*60:0;volume+=(s.reps??0)*(s.kg??0);distance+=s.distance_km??0}
  return {exercises:workout.exercises.length,sets,seconds,volume,distance};
 }
 export function weekStats(history,today=isoDay()){

@@ -1,51 +1,41 @@
-# FORMA | Training journal
+# FORMA
 
-FORMA is a responsive, local-first fitness journal. This repository is a **standalone portfolio demonstration** adapted from FORMA 2.1.1, not the live private application.
+Веб-приложение для ведения тренировок, питания и динамики веса. Эта общедоступная версия работает автономно, без регистрации и серверной базы данных.
 
-**Live demo:** [pum84.github.io/Forma/](https://pum84.github.io/Forma/)
+**Открыть приложение:** [pum84.github.io/Forma/](https://pum84.github.io/Forma/)
 
-## Features
-- Searchable catalogue of 68 exercises in seven categories.
-- Four entry types: weighted sets, bodyweight repetitions, timed exercises and distance-based activity.
-- Date-based workout drafts, set validation, editing and deletion.
-- Workout history, active exercise time, sets and seven-day activity chart.
-- Local persistence, fictional starter workouts, reset control and light/dark themes.
+## Возможности
+- 68 упражнений: силовые, собственный вес, статика и кардио.
+- Запись подходов, история и сохранение незавершённых тренировок.
+- 280 блюд, состав и приготовление, порции, КБЖУ и собственные записи рациона.
+- Дневник веса с графиком и редактируемый локальный профиль.
+- Светлая и тёмная темы, адаптивный интерфейс, анимация с учётом prefers-reduced-motion.
 
-No registration, personal profile, backend, cloud database, API keys, analytics or external resources are included. The demo does not prescribe nutrition or exercise targets. The example records are invented. The active-time metric excludes rest. The strength volume metric is recorded external load multiplied by repetitions, not total work or an energy estimate.
+Силовые подходы не требуют замера времени; статистика времени отражает только кардио и упражнения на время. КБЖУ блюд ориентировочные, а не индивидуальные рекомендации. Данные не синхронизируются между устройствами. Начальные примеры тренировок вымышлены. Сайт не использует облачную базу, API-ключи или аналитику.
 
-## Run locally
+## Запуск и проверка
 
-Requires a modern browser. No npm dependencies or build step.
+Требуется современный браузер. Без npm-зависимостей и этапа сборки.
 
 ```sh
 python3 -m http.server 8000
-```
-
-Open http://localhost:8000. Alternatively, run `npm start`.
-
-## Test
-
-```sh
 npm test
 ```
 
-The automated Node.js tests cover the journal domain, exercise validation, local-storage round trips, draft preservation, duplicate-date prevention and recovery from malformed storage. A separate mocked-DOM test exercises the UI handlers for adding and editing sets, completing a workout, reloading history, searching the catalogue and resetting sample data. The tests do not require a live account.
+Открой http://localhost:8000. Тесты требуют Node.js 22 или новее. GitHub Pages публикует ветку main из корня репозитория.
 
-## Architecture
+## Архитектура
 
-| File | Responsibility |
-| --- | --- |
-| `index.html`, `styles.css` | Responsive, accessible UI and themes |
-| `app.js` | Views, interaction, rendering and local state |
-| `exercises.js` | Exercise catalogue and entry validation |
-| `journal.js` | Pure journal operations, date rules, storage and totals |
-| `tests/journal.test.mjs` | Domain regression tests |
-| `tests/ui-flow.test.mjs` | Mocked-DOM interaction regression test |
+- `app.js`, `journal.js`, `exercises.js`: журнал и упражнения.
+- `wellness.js`, `food-data.js`: питание, вес, профиль и расчёт КБЖУ.
+- `index.html`, `styles.css`, `redesign.css`: интерфейс и анимации.
+- `tests/`: проверки логики и взаимодействия.
 
-## Deploy your own copy
+## English
 
-Create a **new, separate** GitHub repository, for example `forma-portfolio-demo`. Upload the contents of this folder, not the folder itself. In the new repository: Settings → Pages → Build and deployment → Deploy from a branch → main / (root) → Save. Do not upload anything from a private production repository. All asset paths are relative and no secrets or environment variables are needed.
+FORMA is a local-first fitness journal with exercise logging, food tracking, a body-weight chart and editable local settings. It runs without a backend, account or external UI libraries. Nutrition figures are estimates; strength sets require repetitions and load, not time. Cardio and timed exercises contribute to recorded activity duration. All user records stay in the current browser.
 
-## Русская версия
+## Связь с разработчиком
 
-Публичная демонстрация журнала тренировок. Работает без регистрации и сетевых запросов, записи хранятся в localStorage отдельного браузерного origin. В истории изначально только вымышленные примеры. Данные не синхронизируются между устройствами. Сброс удаляет только записи этого демо. Для публикации используй отдельный публичный репозиторий и GitHub Pages; рабочий проект не требуется менять.
+- Telegram: [@mihalev_sa](https://t.me/mihalev_sa)
+- Email: [sm.mailbox@yandex.ru](mailto:sm.mailbox@yandex.ru)

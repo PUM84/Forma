@@ -15,9 +15,9 @@ test('UI event handlers save, edit, complete and reload a workout using fake DOM
  const view=()=>node('#view').innerHTML;
  try{
  await import('../app.js?mock=1');assert.match(view(),/Твоя форма/);node('#exercise-select').value='press';click({action:'add-ex'});assert.match(view(),/Жим штанги лёжа/);
- submit({reps:'10',kg:'42',seconds:'45',intensity:'moderate'});assert.match(view(),/42 кг/);
+ submit({reps:'10',kg:'42',intensity:'moderate'});assert.match(view(),/42 кг/);
  await import('../app.js?mock=2');assert.match(view(),/42 кг/);
- click({action:'edit-set',id:'press',index:'0'});submit({reps:'10',kg:'45',seconds:'45',intensity:'moderate'},'0');assert.match(view(),/45 кг/);
+ click({action:'edit-set',id:'press',index:'0'});submit({reps:'10',kg:'45',intensity:'moderate'},'0');assert.match(view(),/45 кг/);
  click({action:'finish'});let state=JSON.parse(storage.get(KEY));assert.equal(state.history.length,4);assert.equal(state.history.at(-1).exercises[0].sets[0].kg,45);assert.ok(node('#detail').open);
  click({},'close-detail');await import('../app.js?mock=3');assert.match(view(),/Сохранена/);
  click({nav:'history'});assert.match(view(),/Смешанная/);click({action:'detail',id:state.history.at(-1).id});assert.match(node('#detail-content').innerHTML,/45 кг/);

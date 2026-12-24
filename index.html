@@ -3,29 +3,33 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="FORMA: демонстрационный журнал тренировок, работает локально без регистрации.">
-<meta name="theme-color" content="#652741">
+<meta name="description" content="FORMA: тренировки, рацион и динамика веса. Локальный режим.">
+<meta name="theme-color" content="#19392d">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>FORMA | Дневник тренировок</title>
+<title>FORMA | Тренировки, питание, вес</title>
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./redesign.css">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <a class="skip" href="#main">К содержанию</a>
 <div class="layout">
 <aside class="sidebar">
- <a href="./" class="brand" aria-label="FORMA, главная"><span class="mark">F</span><span>FORMA<small>TRAINING JOURNAL</small></span></a>
+ <a href="./" class="brand" aria-label="FORMA, главная"><span class="mark">F</span><span>FORMA<small>HEALTH JOURNAL</small></span></a>
  <nav aria-label="Разделы">
   <button data-nav="journal" aria-current="page"><span class="nav-icon">◫</span>Журнал</button>
   <button data-nav="history"><span class="nav-icon">↻</span>История</button>
   <button data-nav="catalog"><span class="nav-icon">▤</span>Упражнения</button>
+  <button data-nav="food"><span class="nav-icon">◉</span>Питание</button>
+  <button data-nav="weight"><span class="nav-icon">↗</span>Вес</button>
+  <button data-nav="profile"><span class="nav-icon">◎</span>Профиль</button>
  </nav>
  <div class="side-bottom"><div class="privacy"><span class="dot"></span><strong>Локальный режим</strong><p>Данные хранятся только в этом браузере.</p></div><button id="theme" class="ghost">Тёмная тема</button></div>
 </aside>
 <main id="main">
- <header class="top"><div><p class="eyebrow">FORMA / PORTFOLIO</p><p id="today" class="today"></p></div><span class="demo">ДЕМОВЕРСИЯ</span></header>
+ <header class="top"><div><p class="eyebrow">FORMA</p><p id="today" class="today"></p></div><span class="demo">ЛОКАЛЬНЫЙ РЕЖИМ</span></header>
  <section id="view" aria-label="Содержимое"></section>
- <footer><span>FORMA · Portfolio demo</span><span>Без аккаунтов, серверов и аналитики</span></footer>
+ <footer><span>FORMA · Дневник здоровья</span><span><span class="footer-links"><a href="https://t.me/mihalev_sa" target="_blank" rel="noopener noreferrer">Telegram</a><a href="mailto:sm.mailbox@yandex.ru">Email</a></span></span></footer>
 </main>
 </div>
 <dialog id="detail"><div id="detail-content"></div><button id="close-detail" class="secondary wide">Закрыть</button></dialog>

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {FOODS,RECIPES} from '../food-data.js';
+import {WELLNESS_KEY,readWellness,recipeNutrition,mealTotals,putMeal,putProfile,putWeight} from '../wellness.js';
+import {normalizeSet,summarize} from '../journal.js';
+const date='2026-03-10';
+const start=()=>readWellness({getItem:()=>null});
+test('280 recipes have complete nonnegative nutrition data',()=>{assert.equal(RECIPES.length,280);assert.equal(new Set(RECIPES.map(r=>r.id)).size,280);assert.equal(FOODS.length,83);for(const r of RECIPES){const n=recipeNutrition(r.id);assert.ok(n.kcal>0);for(const v of Object.values(n))assert.ok(Number.isFinite(v)&&v>=0)}});
+test('portion scaling and meal totals including custom meals',()=>{let s=putMeal(start(),{date,slot:'breakfast',recipe:RECIPES[0].id,portions:2},date,()=> 'r');s=putMeal(s,{date,slot:'lunch',name:'Тест',kcal:100,p:5,f:4,c:11},date,()=> 'c');assert.equal(mealTotals(s.meals).kcal,recipeNutrition(RECIPES[0].id,2).kcal+100);assert.throws(()=>putMeal(s,{date,slot:'lunch',recipe:RECIPES[0].id,portions:0},date))});
+test('weight updates date without duplicates and persists with local profile',()=>{let s=putWeight(start(),{date,kg:70},date);s=putWeight(s,{date,kg:71},date);assert.deepEqual(s.weights,[{date,kg:71}]);s=putProfile(s,{name:'Тест',height:180,age:30,kcal:2200});assert.deepEqual(readWellness({getItem:k=>k===WELLNESS_KEY?JSON.stringify(s):null}),s);assert.throws(()=>putWeight(s,{date,kg:-1},date))});
+test('strength has no required time, old times excluded, cardio and static count',()=>{let a=normalizeSet('press',{reps:10,kg:40,intensity:'moderate'});assert.equal(a.seconds,undefined);const b=normalizeSet('plank',{seconds:40,intensity:'moderate'});const c=normalizeSet('walk',{distance_km:2,minutes:20,intensity:'moderate'});assert.equal(summarize({exercises:[{id:'press',sets:[a,{...a,seconds:50}]},{id:'plank',sets:[b]},{id:'walk',sets:[c]}]}).seconds,1240)});
