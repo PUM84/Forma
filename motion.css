@@ -1,0 +1,386 @@
+.top {
+  gap: 12px;
+  margin: 0 0 18px;
+  align-items: center;
+}
+main {
+  padding-top: 20px;
+}
+.actions,
+.round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.actions {
+  margin-left: auto;
+}
+.round {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  transition:
+    transform 0.23s,
+    background 0.23s;
+}
+.round:is(:hover, [aria-current='page']) {
+  color: var(--brand);
+  background: var(--rose);
+  transform: translateY(-2px);
+}
+.round svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#burger,
+.phone-brand,
+.sun,
+[data-theme='dark'] .moon {
+  display: none;
+}
+[data-theme='dark'] .sun {
+  display: block;
+}
+#theme svg {
+  transition: transform 0.5s;
+}
+[data-theme='dark'] #theme svg {
+  transform: rotate(180deg);
+}
+body,
+.panel,
+.metric,
+.catalog-item {
+  transition:
+    background-color 0.32s,
+    color 0.22s,
+    border-color 0.25s;
+}
+.reach {
+  display: grid;
+  gap: 13px;
+  font-size: 13px;
+  margin-top: auto;
+  padding: 20px 6px;
+  border-top: 1px solid #fff3;
+  overflow-wrap: anywhere;
+}
+.reach small {
+  color: #d7bfc8;
+}
+.reach a:hover {
+  text-decoration: underline;
+}
+#drawer {
+  margin: 0 auto 0 0;
+  max-height: 100dvh;
+  height: 100dvh;
+  width: min(315px, 88vw);
+  border-radius: 0 26px 26px 0;
+  border: none;
+  color: white;
+  background: linear-gradient(150deg, #381622, #151315);
+  padding: 24px 18px;
+}
+#drawer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  animation: slide 0.32s cubic-bezier(0.15, 0.82, 0.22, 1);
+}
+#drawer::backdrop,
+dialog::backdrop {
+  background: #18091777;
+  backdrop-filter: blur(5px);
+}
+#drawer .split {
+  align-items: center;
+  font-size: 23px;
+}
+#dismiss {
+  font-size: 26px;
+  color: white;
+  background: #fff1;
+  border: none;
+}
+#drawer nav {
+  display: grid;
+  gap: 6px;
+}
+#drawer nav button {
+  border: none;
+  background: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  color: #fffcf8;
+  border-radius: 12px;
+  font-weight: 600;
+  animation: appear 0.38s both;
+}
+#drawer nav button:nth-child(even) {
+  animation-delay: 0.06s;
+}
+#drawer nav button[aria-current='page'] {
+  background: #ab193f;
+}
+#drawer nav svg {
+  width: 22px;
+  height: 22px;
+}
+body:has(#drawer[open]) {
+  overflow: hidden;
+}
+.hero h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(34px, 4.2vw, 60px);
+  margin-bottom: 14px;
+}
+.hero > div {
+  min-width: 0;
+}
+.today-line {
+  font-size: 14px;
+  color: #ffe1d8;
+  margin-bottom: 20px;
+  animation: appear 0.45s 0.14s both;
+}
+.hero-figure {
+  position: relative;
+}
+.hero-figure:before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: #ffb19b;
+  border-right-color: #ffb19b;
+  animation: sweep 1.2s ease-out both;
+}
+#status {
+  pointer-events: none;
+  position: static;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--brand);
+  font-weight: 650;
+}
+#status:not(:empty) {
+  padding: 6px 0 12px;
+}
+.idea label {
+  width: 100%;
+  margin-top: auto;
+}
+.idea form {
+  margin-top: 0;
+}
+.atlas {
+  line-height: 1.55;
+  font-size: 13px;
+  margin: 14px 0;
+}
+.atlas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 355px;
+  margin: auto;
+  background: radial-gradient(ellipse at center, var(--rose), var(--bg));
+  border-radius: 16px;
+  padding: 10px;
+}
+.atlas path {
+  fill: #bdaeb1;
+  stroke: var(--panel);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.atlas .skin {
+  fill: #dfd3cd;
+  stroke: #aa949b;
+}
+.atlas text {
+  font: 600 11px system-ui;
+  fill: var(--muted);
+}
+.atlas .prime {
+  fill: #b8113d;
+  animation: muscle 2.4s 2 ease-in-out;
+}
+.atlas .assist {
+  fill: #396fb8;
+  animation: muscle 2.4s 0.35s 2 ease-in-out;
+}
+.atlas b {
+  display: block;
+}
+.atlas b:before {
+  content: '';
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  margin-right: 6px;
+  background: #b8113d;
+}
+.atlas .aid:before {
+  background: #396fb8;
+}
+.atlas small {
+  color: var(--muted);
+  font-size: 12px;
+}
+#detail .atlas {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: 15px;
+}
+.atlas svg {
+  animation: appear 0.5s ease both;
+}
+@keyframes muscle {
+  50% {
+    filter: brightness(1.45) saturate(1.3);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: rotate(-200deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(27deg);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (max-width: 850px) {
+  .layout {
+    display: block;
+  }
+  .sidebar {
+    display: none;
+  }
+  #burger,
+  .phone-brand {
+    display: flex;
+  }
+  .phone-brand {
+    font-size: 21px;
+    letter-spacing: -1px;
+  }
+  main {
+    padding-top: 0;
+  }
+  .top {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    padding: 10px 0;
+    margin-bottom: 38px;
+    background: var(--bg);
+    box-shadow: 0 0 0 15px var(--bg);
+  }
+  .top > div:not(.actions) {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    background: var(--bg);
+    width: 100%;
+    padding-bottom: 6px;
+  }
+  .top .today {
+    font-size: 12px;
+  }
+  .hero h1 {
+    font-size: clamp(27px, 7vw, 40px);
+  }
+  .today-line {
+    font-size: 12px;
+    margin-bottom: 14px;
+  }
+  #record,
+  #goal-step,
+  details,
+  button,
+  input,
+  select {
+    scroll-margin-top: 108px;
+  }
+  .hero-figure {
+    margin-right: 5px;
+  }
+}
+@media (max-width: 480px) {
+  #detail .atlas {
+    display: block;
+  }
+  #detail .atlas svg {
+    max-height: 246px;
+  }
+  .hero .hero-figure small {
+    font-size: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+#status {
+  grid-column: 1/-1;
+}
+@media (max-width: 480px) {
+  .hero .hero-figure small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 650px) {
+  .sidebar {
+    overflow-y: auto;
+  }
+  #drawer[open] {
+    gap: 10px;
+  }
+  #drawer nav button {
+    padding: 10px 13px;
+  }
+}
+
+.hero-figure small {
+  margin: 2px 0 0;
+  text-align: center;
+  line-height: 1.15;
+}
+@media (max-width: 480px) {
+  .hero .hero-figure small { font-size: 9px }
+  .hero .hero-figure strong { font-size: 28px }
+}
+.atlas.waiting :is(.prime,.assist) {
+  animation-play-state: paused;
+}

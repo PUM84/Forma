@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateGoal, schedule } from '../goals.js';
-import { assessment } from '../training.js?v=14';
+import { assessment } from '../training.js?v=15';
 const day = '2026-03-10',
   profile = {
     kg: 78,
@@ -43,7 +43,7 @@ test('цель по весу и конец срока выключают при�
   assert.equal(schedule({ ...state, plans: { [day]: { id: 'swim', minutes: 30 } } }, [], day).sport, 'swim');
 });
 import { policy, normalizeProfile } from '../bmi.js';
-import { sessionPlan } from '../training.js?v=14';
+import { sessionPlan } from '../training.js?v=15';
 test('границы ИМТ и запрет противоположных целей', () => {
   for (const [kg, band] of [
     [73.9, 'low'],

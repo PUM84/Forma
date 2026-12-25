@@ -26,11 +26,12 @@ export function preferences(groups, excluded, favorites) {
     favorites: favorites.filter((id) => ids.includes(id) && !excluded.includes(id)),
   };
 }
-export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0) {
+export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0, sizes = {}) {
   const all = eligible(prefs);
   const ordinal = Date.parse(day + 'T00:00:00Z') / 86400000;
   const portions = { breakfast: 0.25, lunch: 0.35, dinner: 0.28, snack: 0.12 };
-  return Object.entries(portions).map(([slot, part]) => {
+  const used = new Set();
+  return Object.entries(portions).map(([slot, part], index) => {
     const budget = target * part;
     const pool = all
       .filter((r) => r.slot === slot)
@@ -63,12 +64,26 @@ export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0) {
             : goal === 'balanced'
               ? -(veg ? 0.7 : 0) - Math.min(n.p / 50, 0.5)
               : 0;
-        return { r, n, score: focus + fit + proteinGap * 3 - liked * 0.45 };
+        const repeats = Object.keys(r.items).filter((k) => used.has(k) && !k.endsWith('_oil')).length;
+        const rotation = Math.sin(
+          (ordinal + 1) * 0.719 + (index + 1) * 8.23 + Number(r.id.replace(/.*?(\d+)$/, '$1')) * 43.91,
+        );
+        return { r, n, repeats, score: rotation * 0.32 + focus + fit + proteinGap * 3 - liked * 0.45 };
       })
       .sort((a, b) => a.score - b.score);
     if (!pool.length) return { slot };
-    const item = pool[(ordinal + shift) % Math.min(10, pool.length)];
-    const count = budget ? Math.min(2, Math.max(0.5, Math.round((10 * budget) / item.n.kcal) / 10)) : 1;
+    const min = Math.min(...pool.map((i) => i.repeats));
+    const candidates = pool.filter((x) => x.repeats === min);
+    const offset = typeof shift === 'number' ? shift : shift[slot] || 0;
+    const item =
+      candidates[(Math.abs(ordinal) * (2 * index + 1) + offset) % Math.min(17 + index, candidates.length)];
+    Object.keys(item.r.items).forEach((k) => used.add(k));
+    const count =
+      sizes[slot]?.id === item.r.id
+        ? sizes[slot].value
+        : budget
+          ? Math.min(2, Math.max(0.5, Math.round((10 * budget) / item.n.kcal) / 10))
+          : 1;
     return { slot, recipe: item.r, count, macros: nutrition(item.r.id, count) };
   });
 }

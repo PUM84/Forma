@@ -1,6 +1,6 @@
 import { policy } from './bmi.js';
-import { offsetDay } from './journal.js?v=1.2.0';
-import { assessment, weightAt, isStrength } from './training.js?v=14';
+import { offsetDay } from './journal.js?v=15';
+import { assessment, weightAt, isStrength } from './training.js?v=15';
 export function validateGoal(v, day, old = {}) {
   const b = policy(v, +v.kg);
   if (!b.valid) return { error: 'Эта цель недоступна при текущих параметрах.' };
@@ -49,7 +49,7 @@ export function validateGoal(v, day, old = {}) {
 export function schedule(data, history, day) {
   const p = data.profile,
     custom = data.plans?.[day],
-    done = history.find((w) => w.day === day);
+    done = history.findLast((w) => w.day === day);
   if (done) return { title: 'Тренировка завершена', done };
   if (custom)
     return {
@@ -72,7 +72,9 @@ export function schedule(data, history, day) {
   if (!assessment(data, day).allow)
     return { title: 'Свободный день', note: 'Проверь параметры в профиле для подбора нагрузки.' };
   const dow = new Date(day + 'T12:00:00').getDay();
-  const yesterday = history.find((w) => w.day === offsetDay(day, -1));
+  const yesterday = {
+    exercises: history.filter((w) => w.day === offsetDay(day, -1)).flatMap((w) => w.exercises),
+  };
   const check = assessment(data, day);
   if (check.outside) {
     const low = check.band === 'low';

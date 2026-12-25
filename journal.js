@@ -92,7 +92,7 @@ export function load(storage, today = isoDay()) {
           w.exercises.length &&
           w.exercises.every((e) => e.sets.length),
       ) ||
-      new Set(data.history.map((w) => w.day)).size !== data.history.length ||
+      new Set(data.history.map((w) => w.id)).size !== data.history.length ||
       !Object.entries(data.drafts).every(([day, w]) => day === w.day && isWorkout(w, today))
     )
       throw Error();
@@ -112,13 +112,11 @@ export function draftFor(state, day) {
 }
 export function saveDraft(state, draft, today = isoDay()) {
   if (!isWorkout(draft, today)) throw Error('Проверь данные тренировки');
-  if (state.history.some((w) => w.day === draft.day)) throw Error('На эту дату уже есть тренировка');
   return { ...state, drafts: { ...state.drafts, [draft.day]: structuredClone(draft) } };
 }
 export function complete(state, draft, today = isoDay(), makeId = () => crypto.randomUUID()) {
   if (!isWorkout(draft, today) || !draft.exercises.length || draft.exercises.some((e) => !e.sets.length))
     throw Error('Добавь хотя бы один подход к каждому упражнению');
-  if (state.history.some((w) => w.day === draft.day)) throw Error('На эту дату уже есть тренировка');
   const drafts = { ...state.drafts };
   delete drafts[draft.day];
   return {
@@ -148,7 +146,11 @@ export function summarize(workout) {
 export function weekStats(history, today = isoDay()) {
   return Array.from({ length: 7 }, (_, i) => {
     const day = offsetDay(today, i - 6),
-      w = history.find((w) => w.day === day);
-    return { day, minutes: w ? Math.round((summarize(w).seconds / 60) * 10) / 10 : 0, done: !!w };
+      rows = history.filter((w) => w.day === day);
+    return {
+      day,
+      minutes: Math.round(rows.reduce((n, w) => n + summarize(w).seconds, 0) / 6) / 10,
+      done: rows.length > 0,
+    };
   });
 }

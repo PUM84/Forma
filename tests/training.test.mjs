@@ -52,12 +52,7 @@ test('смешанные занятия разделены, примеры и п
 test('ограничения при расчёте целей', () => {
   assert.ok(assessment(s, d).base > 2000);
   assert.equal(sessionPlan(s, d)[0].id, 'legpress');
-  for (const patch of [
-    { age: 19 },
-    { age: 65 },
-    { caution: true },
-    { height: 150 },
-  ]) {
+  for (const patch of [{ age: 19 }, { age: 65 }, { caution: true }, { height: 150 }]) {
     const alt = { ...s, profile: { ...s.profile, ...patch } };
     assert.equal(assessment(alt, d).base, null);
     assert.equal(sessionPlan(alt, d), null);
@@ -147,4 +142,28 @@ test('новый день открывает пустой дневник и со
   wellness.rollover('2026-03-11');
   assert.doesNotMatch(wellness.render('food'), /Тестовая запись|Что ты ешь/);
   assert.equal(wellness.data.meals.length, 1);
+});
+import { anatomy, muscles } from '../anatomy.js';
+test('каждому упражнению соответствует карта мышц', () => {
+  assert.deepEqual(Object.keys(muscles).sort(), EXERCISES.map((e) => e.id).sort());
+  for (const e of EXERCISES) {
+    const html = anatomy(e.id, [], d);
+    assert.match(html, /class="prime"/, e.id);
+    assert.doesNotMatch(html, /undefined/);
+  }
+  assert.doesNotMatch(anatomy(null, [{ ...w, day: '2026-12-18' }], d), /class="prime"/);
+});
+test('смена блюд, пересчёт порции и отсутствие цикла в десять дней', () => {
+  const get = (date, shift = 0, sizes = {}) =>
+    dailyMenu(preferences([], [], []), date, 'balanced', null, recipeNutrition, shift, sizes);
+  const id = get(d, 1)[0].recipe.id;
+  assert.notEqual(id, get(d)[0].recipe.id);
+  const dish = get(d, 1, { breakfast: { id, value: 1.3 } })[0];
+  assert.deepEqual(dish.macros, recipeNutrition(id, 1.3));
+  assert.notDeepEqual(get(d), get('2027-01-04'));
+});
+test('выбор упражнения учитывает последние семь дней', () => {
+  const recent = { day: '2026-12-24', exercises: [{ id: 'row', sets: [set] }] };
+  assert.ok(sessionPlan(s, d, [recent]).some((x) => x.id === 'pulldown'));
+  assert.ok(sessionPlan(s, d, [{ ...recent, day: '2026-12-15' }]).some((x) => x.id === 'row'));
 });

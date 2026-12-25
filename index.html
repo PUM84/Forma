@@ -11,11 +11,49 @@
     />
     <title>FORMA | Тренировки, питание, вес</title>
     <link rel="stylesheet" href="./styles.css" />
-    <link rel="stylesheet" href="./redesign.css?v=14" />
+    <link rel="stylesheet" href="./redesign.css?v=15" />
     <link rel="icon" href="./favicon.svg?v=12" type="image/svg+xml" />
+    <link rel="stylesheet" href="./motion.css?v=15" />
   </head>
   <body>
     <a class="skip" href="#main">К содержанию</a>
+    <dialog id="drawer" aria-label="Навигация">
+      <div class="split">
+        <strong>FORMA</strong><button class="round" id="dismiss" aria-label="Закрыть меню">×</button>
+      </div>
+      <nav aria-label="Разделы">
+        <button data-nav="journal" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4h16v16H4z M8 8h8M8 12h5M8 16h3" /></svg
+          >Сегодня</button
+        ><button data-nav="food">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 3v6q3 5 6 0V3M7 3v18M19 21V3q-5 4-4 11h4" /></svg
+          >Питание</button
+        ><button data-nav="workout">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 8v8M6 5v14M18 5v14M21 8v8M6 12h12" /></svg
+          >Тренировка</button
+        ><button data-nav="catalog">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5h18v14H3zM12 5v14M6 9h3M15 9h3" /></svg
+          >Упражнения</button
+        ><button data-nav="history">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" /></svg
+          >История</button
+        ><button data-nav="weight">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M7 9q5-4 10 0M12 12l2-4" /></svg
+          >Вес
+        </button>
+      </nav>
+      <div class="reach">
+        <small>Связаться с разработчиком</small
+        ><a href="https://t.me/mihalev_sa" target="_blank" rel="noreferrer">Telegram · @mihalev_sa</a
+        ><a href="mailto:sm.mailbox@yandex.ru">sm.mailbox@yandex.ru</a>
+      </div>
+    </dialog>
     <div class="layout">
       <aside class="sidebar">
         <a href="./" class="brand" aria-label="FORMA, главная"
@@ -27,44 +65,66 @@
           <button data-nav="journal" aria-current="page">
             <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 4h16v16H4z M8 8h8M8 12h5M8 16h3" /></svg
-            >Журнал
-          </button>
-          <button data-nav="history">
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" /></svg
-            >История
-          </button>
-          <button data-nav="catalog">
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 8v8M6 5v14M18 5v14M21 8v8M6 12h12" /></svg
-            >Упражнения
-          </button>
-          <button data-nav="food">
+            >Сегодня</button
+          ><button data-nav="food">
             <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 3v6q3 5 6 0V3M7 3v18M19 21V3q-5 4-4 11h4" /></svg
-            >Питание
-          </button>
-          <button data-nav="weight">
+            >Питание</button
+          ><button data-nav="workout">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 8v8M6 5v14M18 5v14M21 8v8M6 12h12" /></svg
+            >Тренировка</button
+          ><button data-nav="catalog">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 5h18v14H3zM12 5v14M6 9h3M15 9h3" /></svg
+            >Упражнения</button
+          ><button data-nav="history">
+            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" /></svg
+            >История</button
+          ><button data-nav="weight">
             <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M7 9q5-4 10 0M12 12l2-4" /></svg
             >Вес
           </button>
-          <button data-nav="profile">
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0" /></svg
-            >Профиль
-          </button>
         </nav>
-        <div class="side-bottom">
-          <button id="theme" class="ghost">Тёмная тема</button>
+        <div class="reach">
+          <small>Связаться с разработчиком</small
+          ><a href="https://t.me/mihalev_sa" target="_blank" rel="noreferrer">Telegram · @mihalev_sa</a
+          ><a href="mailto:sm.mailbox@yandex.ru">sm.mailbox@yandex.ru</a>
         </div>
       </aside>
       <main id="main">
         <header class="top">
+          <button
+            class="round"
+            id="burger"
+            aria-controls="drawer"
+            aria-expanded="false"
+            aria-label="Открыть меню"
+          >
+            <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" /></svg></button
+          ><b class="phone-brand">FORMA</b>
           <div>
             <p id="today" class="today"></p>
           </div>
+          <div class="actions">
+            <button id="theme" class="round" aria-label="Сменить тему">
+              <svg viewBox="0 0 24 24">
+                <path class="moon" d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z" />
+                <g class="sun">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1" />
+                </g>
+              </svg></button
+            ><button data-nav="profile" aria-label="Профиль" class="round">
+              <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0" />
+              </svg>
+            </button>
+          </div>
         </header>
+        <div id="status" role="status" aria-live="polite"></div>
         <section id="view" aria-label="Содержимое"></section>
         <footer>
           <span>FORMA · Дневник здоровья</span
@@ -81,7 +141,7 @@
       <div id="detail-content"></div>
       <button id="close-detail" class="secondary wide">Закрыть</button>
     </dialog>
-    <div id="status" role="status" aria-live="polite"></div>
-    <script type="module" src="./app.js?v=14"></script>
+
+    <script type="module" src="./app.js?v=15"></script>
   </body>
 </html>

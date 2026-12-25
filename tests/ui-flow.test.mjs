@@ -55,12 +55,14 @@ test('UI event handlers save, edit, complete and reload a workout using fake DOM
   try {
     await import('../app.js?mock=1');
     assert.match(view(), /Твоя форма/);
+    click({ nav: 'workout' });
     node('#exercise-select').value = 'press';
     click({ action: 'add-ex' });
     assert.match(view(), /Жим штанги лёжа/);
     submit({ reps: '10', kg: '42', intensity: 'moderate' });
     assert.match(view(), /42 кг/);
     await import('../app.js?mock=2');
+    click({ nav: 'workout' });
     assert.match(view(), /42 кг/);
     click({ action: 'edit-set', id: 'press', index: '0' });
     submit({ reps: '10', kg: '45', intensity: 'moderate' }, '0');
@@ -72,7 +74,8 @@ test('UI event handlers save, edit, complete and reload a workout using fake DOM
     assert.ok(node('#detail').open);
     click({}, 'close-detail');
     await import('../app.js?mock=3');
-    assert.match(view(), /Сохранена/);
+    click({ nav: 'workout' });
+    assert.match(view(), /Сохранено/);
     click({ nav: 'history' });
     assert.match(view(), /Смешанная/);
     click({ action: 'detail', id: state.history.at(-1).id });

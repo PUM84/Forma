@@ -1,4 +1,5 @@
-import { progress, nextStep, schedule } from './goals.js?v=14';
+import { anatomy } from './anatomy.js';
+import { progress, nextStep, schedule } from './goals.js?v=15';
 import { guide } from './technique.js';
 import {
   report,
@@ -8,8 +9,8 @@ import {
   workoutEnergy,
   isStrength,
   sessionPlan,
-} from './training.js?v=14';
-import { offsetDay } from './journal.js?v=1.2.0';
+} from './training.js?v=15';
+import { offsetDay } from './journal.js?v=15';
 import { EXERCISES, BY_ID, TYPES, INTENSITIES } from './exercises.js';
 import {
   KEY,
@@ -23,8 +24,8 @@ import {
   removeWorkout,
   summarize,
   validDay,
-} from './journal.js?v=1.2.0';
-import { createWellness } from './wellness.js?v=14';
+} from './journal.js?v=15';
+import { createWellness } from './wellness.js?v=15';
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
   String(s ?? '').replace(
@@ -52,9 +53,13 @@ $('#today').textContent = new Date(today + 'T12:00:00').toLocaleDateString('ru-R
   year: 'numeric',
 });
 function notice(text) {
-  $('#status').textContent = text;
+  const feedback = $('#status');
+  const local = document.activeElement?.closest?.('form,.panel,.exercise');
+  if (local && local.isConnected) local.prepend(feedback);
+  else view.before?.(feedback);
+  feedback.textContent = text;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($('#status').textContent = ''), 6000);
+  toastTimer = setTimeout(() => ($('#status').textContent = ''), 2500);
 }
 function commit(next) {
   if (warning) throw Error(warning);
@@ -77,7 +82,7 @@ function selectDay(day) {
 }
 function theme(value) {
   document.documentElement.dataset.theme = value;
-  $('#theme').textContent = value === 'dark' ? 'Светлая тема' : 'Тёмная тема';
+  $('#theme').setAttribute('aria-label', value === 'dark' ? 'Светлая тема' : 'Тёмная тема');
   $('#theme').setAttribute('aria-pressed', String(value === 'dark'));
   try {
     localStorage.setItem(KEY + '-theme', value);
@@ -89,6 +94,7 @@ try {
 } catch {}
 theme(preferred);
 function navigate(next) {
+  if ($('#drawer').open) $('#drawer').close();
   newDay();
   page = next;
   edit = null;
@@ -210,6 +216,29 @@ function highlight() {
   if (!last.count) return '';
   return `<button class="history-row callout" data-action="weekly"><span><strong>Итоги недели готовы</strong><small>Занятий · ${last.count} &nbsp; Подходов · ${last.sets} &nbsp; На время · ${fmt(last.minutes)} мин</small></span><i class="forward" aria-hidden="true"></i></button>`;
 }
+function hero(week) {
+  const p = wellness.data.profile,
+    hour = new Date().getHours();
+  const hello =
+    hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+  const meals = wellness.data.meals.filter((x) => x.date === today);
+  const consumed = meals.reduce((n, x) => n + x.kcal, 0);
+  const goals = {
+    gain: 'Набор массы',
+    loss: 'Снижение веса',
+    keep: 'Поддержание веса',
+    stamina: 'Выносливость',
+  };
+  const workoutWord = { one: 'тренировка', few: 'тренировки', many: 'тренировок' }[
+    new Intl.PluralRules('ru').select(week)
+  ];
+  const title = p.height
+    ? hello + (p.name ? ',<br>' + escape(p.name) : '') + '!'
+    : 'Твоя форма.<br>Твой ритм.';
+  return `<div class="hero">${ribbon()}<div><p class="eyebrow">${goals[p.goal] || 'Сегодня'}</p><h1>${title}</h1>
+ <div class="today-line">${meals.length ? 'В дневнике · ' + fmt(Math.round(consumed)) + ' ккал' : 'Приёмы пищи пока не записаны'}</div>
+ <button class="hero-btn" data-action="weekly">Итоги недели<i class="forward" aria-hidden="true"></i></button></div><div class="hero-figure"><strong aria-label="Тренировок за неделю · ${week}">${week}</strong><small>${workoutWord}<br>за 7 дней</small></div></div>`;
+}
 function journal() {
   const totals = state.history.reduce(
     (a, w) => {
@@ -218,18 +247,29 @@ function journal() {
     },
     { sets: 0, seconds: 0 },
   );
+
   const activity = report(state.history, today),
     week = activity.count,
     existing = state.history.find((w) => w.day === date);
   const ds = summarize(draft);
-  return `<div class="hero">${ribbon()}<div><p class="eyebrow">01 / ЖУРНАЛ</p><h1>Твоя форма.<br>Твой ритм.</h1><p><button class="hero-btn" data-action="weekly">Итоги недели<i class="forward" aria-hidden="true"></i></button></p></div><div class="hero-figure" aria-label="Занятий за последние 7 дней"><strong>${week}</strong><small>трен. за 7 дней</small></div></div>
- ${highlight()}${wellness.dashboard()}<div class="metrics"><div class="metric"><small>Всего тренировок</small><strong>${state.history.length}</strong></div><div class="metric"><small>Записей в истории</small><strong>${totals.sets}</strong></div><div class="metric"><small>Кардио и статика</small><strong>${fmt(totals.seconds / 60)} <span>мин</span></strong></div></div>
- <div class="workspace"><section class="panel" id="record"><div class="panel-title"><div><h2>Тренировка</h2><p class="sub">${existing ? 'Данные в истории' : 'Черновик сохраняется автоматически'}</p></div><span class="chip">${existing ? 'Сохранена' : 'Черновик'}</span></div>
- <div class="form-grid"><label>Дата<input id="date" type="date" value="${date}" max="${today}" required></label><label>Тип занятия<select id="kind" ${existing ? 'disabled' : ''}>${kinds.map((k) => option(k, k, k === (existing || draft).kind)).join('')}</select></label></div>
+  const home = page === 'journal';
+  const intro = home
+    ? hero(week) +
+      highlight() +
+      wellness.dashboard() +
+      `<div class="metrics"><div class="metric"><small>Всего тренировок</small><strong>${state.history.length}</strong></div><div class="metric"><small>Записей в истории</small><strong>${totals.sets}</strong></div><div class="metric"><small>Кардио и статика</small><strong>${fmt(totals.seconds / 60)} <span>мин</span></strong></div></div>
+`
+    : `<div class="heading"><h1>Тренировка</h1></div>`;
+  const form = ` <div class="workspace"><section class="panel" id="record"><div class="panel-title"><div><h2>Запись занятия</h2><p class="sub">Черновик сохраняется автоматически</p></div><span class="chip">${existing ? 'Сохранено · ' + state.history.filter((w) => w.day === date).length : 'Черновик'}</span></div>
+ <div class="form-grid"><label>Дата<input id="date" type="date" value="${date}" max="${today}" required></label><label>Тип занятия<select id="kind">${kinds.map((k) => option(k, k, k === draft.kind)).join('')}</select></label></div>
  ${
    existing
-     ? `<p class="sub">На эту дату уже есть завершённая тренировка.</p><button class="primary wide" data-action="detail" data-id="${escape(existing.id)}">Посмотреть тренировку</button>`
-     : `
+     ? state.history
+         .filter((w) => w.day === date)
+         .map(historyRow)
+         .join('')
+     : ''
+ }
  ${date === today ? wellness.coach() : ''}<div class="add"><label>Добавить упражнение<select id="exercise-select">${EXERCISES.filter(
    (e) => !draft.exercises.some((x) => x.id === e.id),
  )
@@ -239,10 +279,11 @@ function journal() {
    )}</select></label><button class="secondary" data-action="add-ex" ${draft.exercises.length === EXERCISES.length ? 'disabled' : ''}>Добавить</button></div>
  ${draft.exercises.length === EXERCISES.length ? '' : '<button class="text-btn" data-action="guide-select">Как выполнять упражнение?</button>'}
  ${draft.exercises.length ? draft.exercises.map(exerciseCard).join('') : '<div class="empty">Выбери упражнение, чтобы начать запись.</div>'}
- ${strengthBlock()}<div id="draft-kcal">${energyNote(draft)}</div><div class="save-row"><p class="sub">${ds.exercises} упр. · записей · ${ds.sets}${ds.seconds ? ` · ${fmt(ds.seconds / 60)} мин` : ''}</p><button class="primary" data-action="finish" ${!draft.exercises.length || draft.exercises.some((e) => !e.sets.length) ? 'disabled' : ''}>Завершить тренировку</button></div>`
- }
- </section><div><section class="panel"><div class="panel-title"><div><h2>Последние 7 дней</h2><p class="sub">По видам нагрузки</p></div></div>${charts(activity)}</section>
- <section class="panel"><div class="panel-title"><div><h2>Последние записи</h2><p class="sub">История тренировок</p></div></div>${sorted().slice(0, 3).map(historyRow).join('') || '<p class="sub">История пока пуста.</p>'}<button class="secondary wide" data-nav="history">Вся история</button></section></div></div>`;
+ ${strengthBlock()}<div id="draft-kcal">${energyNote(draft)}</div><div class="save-row"><p class="sub">${ds.exercises} упр. · записей · ${ds.sets}${ds.seconds ? ` · ${fmt(ds.seconds / 60)} мин` : ''}</p><button class="primary" data-action="finish" ${!draft.exercises.length || draft.exercises.some((e) => !e.sets.length) ? 'disabled' : ''}>Завершить тренировку</button></div></section>`;
+  const chartsPanel = `<div><section class="panel"><div class="panel-title"><div><h2>Последние 7 дней</h2><p class="sub">По видам нагрузки</p></div></div>${charts(activity)}</section>
+ <section class="panel"><div class="panel-title"><div><h2>Последние записи</h2><p class="sub">История тренировок</p></div></div>${sorted().slice(0, 3).map(historyRow).join('') || '<p class="sub">История пока пуста.</p>'}<button class="secondary wide" data-nav="history">Вся история</button></section></div>`;
+  const map = `<section class="panel"><div class="panel-title"><div><h2>Карта мышц</h2><p class="sub">Последние 7 дней</p></div></div>${anatomy(null, state.history, today)}</section>`;
+  return home ? intro + `<div class="workspace">${chartsPanel}${map}</div>` : intro + form + map + '</div>';
 }
 function history() {
   return `<div class="heading"><p class="eyebrow">02 / ИСТОРИЯ</p><h1>История тренировок</h1><p class="sub">Сохранённые занятия и их подробности.</p></div>${recap()}<div class="panel">${sorted().map(historyRow).join('') || '<p class="sub">Пока нет тренировок.</p>'}</div><section class="panel"><h2>Локальные данные журнала</h2><p class="sub">Сброс удаляет тренировки и черновики только в этом браузере. Вес, питание и профиль сохранятся.</p><button class="danger" data-action="reset">Сбросить журнал</button></section>`;
@@ -272,15 +313,32 @@ const wellness = createWellness({
   history: () => state.history,
 });
 weekOffset = initialWeek();
+const observeAtlas = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver((entries, observer) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.remove('waiting');
+        observer.unobserve(target);
+      }
+    }, { threshold: 0.15 })
+  : null;
 function render() {
-  view.innerHTML =
-    page === 'journal'
-      ? journal()
-      : page === 'history'
-        ? history()
-        : page === 'catalog'
-          ? catalog()
-          : wellness.render(page);
+  observeAtlas?.disconnect();
+  view.before?.($('#status'));
+  view.innerHTML = ['journal', 'workout'].includes(page)
+    ? journal()
+    : page === 'history'
+      ? history()
+      : page === 'catalog'
+        ? catalog()
+        : wellness.render(page);
+  if (observeAtlas) {
+    const atlas = view.querySelector('.atlas');
+    if (atlas) {
+      atlas.classList.add('waiting');
+      observeAtlas.observe(atlas);
+    }
+  }
 }
 function openDetail(id) {
   const w = state.history.find((x) => x.id === id);
@@ -289,6 +347,7 @@ function openDetail(id) {
   $('#detail-content').innerHTML =
     `<h2>${escape(w.kind)}</h2><p class="sub">${escape(dateText(w.day))}${w.sample ? ' · вымышленный пример' : ''}</p><div class="detail-metrics"><span>записей · ${s.sets}</span>${s.seconds ? `<span>${fmt(s.seconds / 60)} мин (кардио/статика)</span>` : ''}<span>${fmt(s.volume)} кг объёма</span>${s.distance ? '<span>' + fmt(s.distance) + ' км</span>' : ''}</div>${w.exercises.map((e) => `<div class="detail-ex"><h3>${escape(BY_ID[e.id].name)}</h3>${e.sets.map((s, i) => `<p>${i + 1}. ${escape(setText(BY_ID[e.id], s)) + kcal(e.id, s, w.day)} · ${escape(INTENSITIES[s.intensity])}</p>`).join('')}</div>`).join('')}${w.strengthMinutes ? `<p>Силовой блок · ${w.strengthMinutes} мин · ${INTENSITIES[w.effort]}${kcal('strength', { minutes: w.strengthMinutes, intensity: w.effort }, w.day)}</p>` : ''}${energyNote(w)}<button class="danger wide" data-action="delete-workout" data-id="${escape(w.id)}">Удалить запись</button>`;
   if (!$('#detail').open) $('#detail').showModal();
+  $('#detail').scrollTop = 0;
 }
 function addExercise(id) {
   if (!BY_ID[id]) throw Error('Выбери упражнение');
@@ -296,10 +355,25 @@ function addExercise(id) {
   applyDraft({ ...draft, exercises: [...draft.exercises, { id, sets: [] }] });
   edit = null;
 }
+const drawer = $('#drawer');
+drawer.addEventListener?.('close', () => $('#burger').setAttribute('aria-expanded', 'false'));
+drawer.addEventListener?.('click', (e) => {
+  if (e.clientX > drawer.getBoundingClientRect().right) drawer.close();
+});
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   try {
+    if (b.id === 'burger') {
+      $('#drawer').showModal();
+      b.setAttribute('aria-expanded', 'true');
+      return;
+    }
+    if (b.id === 'dismiss') {
+      $('#drawer').close();
+      return;
+    }
+    if (b.dataset.nav === 'workout' && page !== 'workout') selectDay(today);
     if (b.dataset.nav) {
       navigate(b.dataset.nav);
       return;
@@ -325,6 +399,11 @@ document.addEventListener('click', (e) => {
       navigate('food');
       return;
     }
+    if (a === 'another') {
+      selectDay(today);
+      navigate('workout');
+      return;
+    }
     if (a === 'begin') {
       const plan = schedule(wellness.data, state.history, today);
       if (plan.done) {
@@ -335,7 +414,9 @@ document.addEventListener('click', (e) => {
       if (!draft.exercises.length && plan.sport) {
         const ids =
           plan.sport === 'strength'
-            ? (sessionPlan(wellness.data, today) || []).filter((x) => isStrength(x.id)).map((x) => x.id)
+            ? (sessionPlan(wellness.data, today, state.history) || [])
+                .filter((x) => isStrength(x.id))
+                .map((x) => x.id)
             : [plan.sport];
         if (ids.length)
           applyDraft({
@@ -344,7 +425,7 @@ document.addEventListener('click', (e) => {
             exercises: ids.map((id) => ({ id, sets: [] })),
           });
       }
-      render();
+      navigate('workout');
       $('#record').scrollIntoView({ block: 'start' });
       return;
     }
@@ -361,7 +442,9 @@ document.addEventListener('click', (e) => {
     }
     if (a === 'guide' || a === 'guide-select') {
       $('#detail-content').innerHTML =
-        `<p class="eyebrow">ТЕХНИКА</p><h2>${BY_ID[id].name}</h2><ol class="steps">${guide[id]
+        `<p class="eyebrow">ТЕХНИКА</p><h2>${BY_ID[id].name}</h2>${anatomy(id, state.history, today)}<ol class="steps">${guide[
+          id
+        ]
           .split('|')
           .map(
             (line, i) =>
@@ -372,10 +455,11 @@ document.addEventListener('click', (e) => {
           )}</ol><p class="sub">Дыши свободно. При боли, головокружении или необычной одышке прекрати упражнение. Незнакомое движение сначала разбери с тренером.</p>`;
       $('#detail').showModal();
       $('#detail').scrollTop = 0;
+      $('#detail').scrollTop = 0;
       return;
     }
     if (a === 'use-plan') {
-      const plan = sessionPlan(wellness.data, today);
+      const plan = sessionPlan(wellness.data, today, state.history);
       if (!plan) return;
       const extra = plan
         .filter((x) => !draft.exercises.some((e) => x.id === e.id))
@@ -393,11 +477,8 @@ document.addEventListener('click', (e) => {
       addExercise($('#exercise-select').value);
     }
     if (a === 'catalog-add') {
-      if (state.history.some((w) => w.day === date)) selectDay(today);
-      if (state.history.some((w) => w.day === date))
-        throw Error('На эту дату уже есть тренировка. Выбери свободный день в журнале.');
       addExercise(id);
-      navigate('journal');
+      navigate('workout');
       notice('Упражнение добавлено');
       return;
     }
@@ -431,7 +512,7 @@ document.addEventListener('click', (e) => {
       commit(next);
       draft = draftFor(state, date);
       render();
-      openDetail(state.history.find((w) => w.day === date).id);
+      openDetail(state.history.at(-1).id);
       notice('Тренировка сохранена');
       return;
     }

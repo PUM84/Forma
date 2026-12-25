@@ -1,6 +1,6 @@
 import { policy } from './bmi.js';
 import { BY_ID } from './exercises.js';
-import { offsetDay } from './journal.js?v=1.2.0';
+import { offsetDay } from './journal.js?v=15';
 
 // Приближения по видам активности из Adult Compendium 2024.
 // Три уровня нагрузки условны. Для статики используем аналогичные движения.
@@ -114,21 +114,33 @@ export function assessment(state, day) {
   const mode = !allow ? 'keep' : b.band === 'low' ? 'restore' : b.band === 'high' ? 'balanced' : p.goal;
   return { ...b, kg, flags, base, ready, allow, mode };
 }
-export function sessionPlan(state, day) {
+export function sessionPlan(state, day, history = []) {
   const p = state.profile,
     check = assessment(state, day);
   if (!check.allow) return null;
   const start = p.level === 'new',
     home = p.place === 'home';
+  const recent = history.filter((w) => w.day < day && w.day >= offsetDay(day, -7));
+  const frequent = (id) => recent.filter((w) => w.exercises.some((e) => e.id === id)).length;
+  const choose = (...options) => options.sort((a, b) => frequent(a) - frequent(b))[0];
+  const adapt = (items) =>
+    items.map((x) => {
+      const last = recent
+        .filter((w) => w.exercises.some((e) => e.id === x.id))
+        .sort((a, b) => b.day.localeCompare(a.day))[0];
+      if (last?.exercises.find((e) => e.id === x.id).sets.some((s) => s.intensity === 'vigorous'))
+        return { ...x, dose: 'После интенсивного занятия · лёгкий вариант или отдых' };
+      return x;
+    });
   if (check.outside) {
     const low = check.band === 'low';
     const ids = low
       ? home
         ? ['squat', 'pushup']
-        : ['machinepress', 'row']
+        : [choose('machinepress', 'pecdeck'), choose('row', 'pulldown')]
       : home
         ? ['pushup', 'squat']
-        : ['row', 'machinepress'];
+        : [choose('row', 'pulldown'), choose('machinepress', 'pecdeck')];
     const walk = {
       id: 'walk',
       dose: low
@@ -141,17 +153,21 @@ export function sessionPlan(state, day) {
       id,
       dose: low ? 'Пробный подход без утомления' : 'Лёгкий подход с опорой',
     }));
-    return low ? [...easy, walk] : [walk, ...easy];
+    return adapt(low ? [...easy, walk] : [walk, ...easy]);
   }
   const cardio = p.goal === 'stamina' || p.goal === 'loss';
-  const strength = home ? ['squat', 'pushup', 'bridge'] : ['legpress', 'machinepress', 'row'];
+  const strength = home
+    ? ['squat', 'pushup', 'bridge']
+    : ['legpress', choose('machinepress', 'pecdeck'), choose('row', 'pulldown')];
   const ids = cardio ? ['walk', ...strength] : [...strength, 'walk'];
   const rounds = start ? 1 : p.goal === 'gain' ? 3 : 2;
-  return ids.map((id) => ({
-    id,
-    dose:
-      id === 'walk'
-        ? (start ? (cardio ? 12 : 5) : cardio ? 25 : 10) + ' мин в разговорном темпе'
-        : rounds + ' × ' + (id === 'bridge' ? '10 сек' : '8–12 повт.'),
-  }));
+  return adapt(
+    ids.map((id) => ({
+      id,
+      dose:
+        id === 'walk'
+          ? (start ? (cardio ? 12 : 5) : cardio ? 25 : 10) + ' мин в разговорном темпе'
+          : rounds + ' × ' + (id === 'bridge' ? '10 сек' : '8–12 повт.'),
+    })),
+  );
 }

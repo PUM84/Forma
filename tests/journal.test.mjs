@@ -63,7 +63,11 @@ test('draft and completed workout persist across reload without changing the pri
     volume: 480,
     distance: 0,
   });
-  assert.throws(() => complete(restored, draft, day));
+  persist(
+    storage,
+    complete(restored, draft, day, () => 'second'),
+  );
+  assert.equal(load(storage, day).state.history.length, 5);
 });
 test('incomplete workout rejected and local draft unchanged', () => {
   const original = seed(day),
