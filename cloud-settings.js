@@ -1,2 +1,1 @@
-// Включается только после миграции в выделенном проекте FORMA.
-export default null;
+export default {"url":"https://lpciunuxweswuwwowzze.supabase.co","key":"sb_publishable_NhDXMtyy6ZLnmXLG716VQg_y71YYlRh"};

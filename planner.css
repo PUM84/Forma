@@ -232,6 +232,7 @@
   margin-top: 14px;
 }
 #account form {
+  margin-top: 16px;
   display: grid;
   gap: 12px;
 }

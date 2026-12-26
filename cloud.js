@@ -1,4 +1,4 @@
-import config from './cloud-settings.js?v=17';
+import config from './cloud-settings.js?v=172';
 import { KEY, load } from './journal.js?v=16';
 import { WELLNESS_KEY, readWellness } from './wellness.js?v=17';
 const keys = [KEY, WELLNESS_KEY];
@@ -53,10 +53,11 @@ export async function connect(store, env = config) {
     cache,
     status = '';
   const cacheKey = 'forma-session-' + uid;
-  const message = (text) => {
+  const message = (text, alert = false) => {
     status = text;
     const el = document.querySelector('#cloud-message');
     if (el) el.textContent = text;
+    else if (alert) document.dispatchEvent(new CustomEvent('forma-sync-alert', { detail: text }));
   };
   const notice = () => '<p role="status" id="cloud-message" class="sub">' + status + '</p>';
   async function guard(fn) {
@@ -65,7 +66,12 @@ export async function connect(store, env = config) {
     try {
       await fn();
     } catch {
-      message('Не удалось подключиться. Проверь интернет и доступ. Повтори попытку.');
+      message(
+        cache?.dirty
+          ? 'Не отправлено в облако. Не закрывай вкладку. Повтори синхронизацию в профиле.'
+          : 'Не удалось подключиться. Проверь интернет и доступ.',
+        true,
+      );
     } finally {
       busy = false;
     }
@@ -79,7 +85,13 @@ export async function connect(store, env = config) {
         password: form.password,
       });
       if (error) {
-        message('Не удалось войти. Проверь адрес и пароль.');
+        message(
+          error.status === 429
+            ? 'Слишком много попыток. Попробуй позже.'
+            : error.status >= 500 || !error.status
+              ? 'Нет связи с сервером. Попробуй ещё раз.'
+              : 'Не удалось войти. Проверь адрес и пароль.',
+        );
         return;
       }
       try {
@@ -127,10 +139,10 @@ export async function connect(store, env = config) {
       storage: store,
       login,
       html: () => `<section class="panel" id="account"><h2>Вход по приглашению</h2>
- <p class="sub">Без входа дневник остаётся в этом браузере. Личный кабинет хранит свои данные отдельно.</p>
+ <p class="sub">Гостевые записи остаются в браузере. После входа профиль, вес, питание и тренировки синхронизируются через Supabase.</p>
  <form data-form="login" method="post"><label>Электронная почта<input type="email" name="email" autocomplete="username" required></label>
  <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
- <label class="choice"><input type="checkbox" name="copy">Перенести этот дневник, если облако пустое</label>
+ <label class="choice"><input type="checkbox" name="copy">Скопировать гостевой дневник, если облако пустое</label>
  <button class="primary">Войти</button></form>${notice()}</section>`,
     };
   const persist = (next) => {
@@ -150,7 +162,7 @@ export async function connect(store, env = config) {
   }
   function collision() {
     conflict = true;
-    message('Есть изменения на другом устройстве. Выбери версию в профиле.');
+    message('Есть изменения на другом устройстве. Выбери версию в профиле.', true);
     document.querySelector('#resolve')?.removeAttribute('hidden');
   }
   async function sync() {
@@ -180,12 +192,13 @@ export async function connect(store, env = config) {
         }
       } else {
         const row = await remote(uid);
+        if (!row && cache.revision > 0) throw Error();
         if (cache.dirty) {
           queue();
           return;
         }
         if (row && row.revision !== cache.revision) {
-          message('На другом устройстве есть обновления. Открой профиль, чтобы загрузить их.');
+          message('На другом устройстве есть обновления. Открой профиль, чтобы загрузить их.', true);
           document.querySelector('#resolve')?.removeAttribute('hidden');
           conflict = true;
           return;
@@ -254,6 +267,7 @@ export async function connect(store, env = config) {
   });
   queue();
   return {
+    signedIn: true,
     storage: {
       getItem: (k) => cache.payload[k] ?? null,
       setItem: (k, value) => {

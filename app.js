@@ -1,4 +1,4 @@
-import { connect } from './cloud.js?v=17';
+import { connect } from './cloud.js?v=172';
 import { routineForm } from './planner.js?v=17';
 import { setupGestures } from './gestures.js?v=161';
 import { anatomy, focusMuscle, turnAtlas } from './anatomy.js?v=16';
@@ -78,6 +78,7 @@ function notice(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($('#status').textContent = ''), 2500);
 }
+document.addEventListener('forma-sync-alert', (event) => notice(event.detail));
 function commit(next) {
   if (warning) throw Error(warning);
   try {
@@ -333,7 +334,7 @@ function journal() {
   return home ? intro + `<div class="workspace">${chartsPanel}${map}</div>` : intro + form + map + '</div>';
 }
 function history() {
-  return `<div class="heading"><p class="eyebrow">02 / ИСТОРИЯ</p><h1>История тренировок</h1><p class="sub">Сохранённые занятия и их подробности.</p></div>${recap()}<div class="panel">${sorted().map(historyRow).join('') || '<p class="sub">Пока нет тренировок.</p>'}</div><section class="panel"><h2>Локальные данные журнала</h2><p class="sub">Сброс удаляет тренировки и черновики только в этом браузере. Вес, питание и профиль сохранятся.</p><button class="danger" data-action="reset">Сбросить журнал</button></section>`;
+  return `<div class="heading"><p class="eyebrow">02 / ИСТОРИЯ</p><h1>История тренировок</h1><p class="sub">Сохранённые занятия и их подробности.</p></div>${recap()}<div class="panel">${sorted().map(historyRow).join('') || '<p class="sub">Пока нет тренировок.</p>'}</div><section class="panel"><h2>${account.signedIn ? 'Облачный журнал' : 'Локальные данные журнала'}</h2><p class="sub">${account.signedIn ? 'После синхронизации тренировки и черновики удалятся на всех устройствах этого аккаунта.' : 'Сброс удаляет тренировки и черновики только в этом браузере.'} Вес, питание и профиль сохранятся.</p><button class="danger" data-action="reset">Сбросить журнал</button></section>`;
 }
 const groups = [...new Set(EXERCISES.map((e) => e.group))];
 function catalogItems() {
@@ -643,14 +644,28 @@ document.addEventListener('click', (e) => {
       return;
     }
     if (a === 'delete-workout') {
-      if (!confirm('Удалить эту локальную запись?')) return;
+      if (
+        !confirm(
+          account.signedIn
+            ? 'Удалить эту тренировку из облачного дневника на всех устройствах?'
+            : 'Удалить эту локальную запись?',
+        )
+      )
+        return;
       commit(removeWorkout(state, id));
       $('#detail').close();
       draft = draftFor(state, date);
       notice('Запись удалена');
     }
     if (a === 'reset') {
-      if (!confirm('Удалить все тренировки и черновики из этого браузера?')) return;
+      if (
+        !confirm(
+          account.signedIn
+            ? 'Удалить все тренировки и черновики из облачного дневника на всех устройствах?'
+            : 'Удалить все тренировки и черновики из этого браузера?',
+        )
+      )
+        return;
       commit({ version: 1, drafts: {}, history: [] });
       selectDay(today);
       notice('Журнал очищен');
@@ -667,7 +682,7 @@ document.addEventListener('submit', (e) => {
   try {
     if (form.dataset.form === 'login') {
       const values = Object.fromEntries(new FormData(form));
-      form.reset();
+      form.elements.password.value = '';
       account.login?.(values);
       return;
     }
