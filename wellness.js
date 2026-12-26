@@ -457,7 +457,7 @@ export function createWellness({ storage, today, render, notice, history }) {
         .map(([v, l]) => `<option value="${v}" ${p[key] === v ? 'selected' : ''}>${l}</option>`)
         .join('')}</select></label>`;
     return (
-      heading('06 / ПРОФИЛЬ', 'Твои параметры', 'Изменения сохраняются только в этом браузере.') +
+      heading('06 / ПРОФИЛЬ', 'Твои параметры', 'Профиль без входа. Данные хранятся только в этом браузере.') +
       `
  <div class="workspace wellness-workspace"><section class="panel"><h2>1. Твои данные</h2>
  <form data-form="basics" class="stack-form">
@@ -511,6 +511,9 @@ export function createWellness({ storage, today, render, notice, history }) {
  <section class="panel"><h2>С чего начать</h2>
  <p class="sub">${a.flags.length ? 'Обсуди с врачом короткие прогулки по ровной поверхности и вставания с устойчивого стула без отягощений. Если лёгкая нагрузка разрешена, сохраняй темп, при котором легко говорить. Вес отягощений и длительность подбирают индивидуально.' : 'В журнале доступен пример занятия по цели, опыту и месту тренировки. Начни с лёгкой разминки и избегай движений через боль.'}</p>
  <p class="sub">Для обычного рациона сочетай овощи, крупы и доступный источник белка, например бобовые, рыбу или яйца с учётом переносимости. При назначенной диете следуй указаниям врача.</p><button class="text-btn" data-nav="journal">Открыть журнал<i class="forward" aria-hidden="true"></i></button></section>
+ <section class="panel"><h2>Экран</h2>
+ <label class="choice"><input type="checkbox" id="allow-zoom">Разрешить масштабирование двумя пальцами</label>
+ <p class="sub">Настройка сохраняется сразу в этом браузере.</p></section>
  <section class="panel"><h2>Разработчик</h2><div class="contact-links"><a href="https://t.me/mihalev_sa" target="_blank" rel="noopener noreferrer">Telegram · @mihalev_sa<i class="forward" aria-hidden="true"></i></a><a href="mailto:sm.mailbox@yandex.ru">sm.mailbox@yandex.ru<i class="forward" aria-hidden="true"></i></a></div></section></div></div>`
     );
   }

@@ -851,3 +851,15 @@ body:has(#detail[open]) {
 #detail .atlas-key {
   padding-top: 10px;
 }
+
+/* Сохраняем обе оси прокрутки, в том числе в модальных окнах. */
+html[data-pinch="lock"],
+html[data-pinch="lock"] body,
+html[data-pinch="lock"] dialog {
+  touch-action: pan-x pan-y;
+}
+@media (any-pointer: coarse) {
+  body :is(input:not([type="checkbox"]), select, textarea) {
+    font-size: max(16px, 1rem);
+  }
+}

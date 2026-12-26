@@ -1,3 +1,4 @@
+import { setupGestures } from './gestures.js?v=161';
 import { anatomy, focusMuscle, turnAtlas } from './anatomy.js?v=16';
 import { progress, nextStep, schedule } from './goals.js?v=16';
 import { guide } from './technique.js';
@@ -25,7 +26,7 @@ import {
   summarize,
   validDay,
 } from './journal.js?v=16';
-import { createWellness } from './wellness.js?v=16';
+import { createWellness } from './wellness.js?v=161';
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
   String(s ?? '').replace(
@@ -36,6 +37,7 @@ let today = isoDay();
 const dateText = (day) =>
   new Date(day + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 const fmt = (n) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(n);
+const gestures = setupGestures(document, localStorage);
 const view = $('#view');
 let { state, warning } = load(localStorage, today);
 state = { ...state, history: state.history.filter((w) => !w.sample) };
@@ -388,6 +390,7 @@ function render() {
       : page === 'catalog'
         ? catalog()
         : wellness.render(page);
+  if (page === 'profile') $('#allow-zoom').checked = gestures.allowed;
   if (observeAtlas) {
     const atlas = view.querySelector('.atlas');
     if (atlas) {
@@ -671,6 +674,14 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('change', (e) => {
   try {
+    if (e.target.id === 'allow-zoom') {
+      try {
+        gestures.setAllowed(e.target.checked);
+      } catch {
+        notice('Выбор действует до закрытия страницы. Браузер не разрешил его сохранить.');
+      }
+      return;
+    }
     if (wellness.change(e.target)) return;
     if (['block-min', 'block-effort'].includes(e.target.id)) {
       const next = { ...draft },
