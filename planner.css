@@ -256,7 +256,7 @@
     padding: 13px 15px;
   }
   .dish-tools {
-    grid-template-columns: minmax(0, 1fr) 98px;
+    grid-template-columns: minmax(0, 1fr) 110px;
   }
   .dish-tools select,
   .routine select,
@@ -333,6 +333,25 @@
     height: 40px;
   }
   .dish-tools {
-    grid-template-columns: minmax(0, 1fr) 91px;
+    grid-template-columns: minmax(0, 1fr) 110px;
   }
+}
+@media (max-width: 365px) {
+  .dish-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.week-dish summary {
+  list-style: none;
+  cursor: pointer;
+}
+.week-dish summary::-webkit-details-marker {
+  display: none;
+}
+.week-dish summary::before {
+  content: '+';
+  margin-right: 6px;
+}
+.week-dish details[open] summary::before {
+  content: '−';
 }
