@@ -111,6 +111,31 @@ function gradients(prefix) {
     )
     .join('');
 }
+// Для предпросмотра используем те же контуры и группы, что и в дневнике.
+export function pressPreview() {
+  const [main, support] = muscles.press.map((ids) => new Set(ids));
+  const tag = (key, y, x, targetY) => {
+    const start = x < 170 ? 129 : 217;
+    return `<g class="map-tag ${main.has(key) ? 'major' : 'minor'}">
+      <path d="M${start} ${y} H${(start+x)/2} L${x} ${targetY}" fill="none" stroke="currentColor"/>
+      <circle cx="${x}" cy="${targetY}" r="2.6" fill="white" stroke="currentColor"/>
+      <text x="170" y="${y+5}">${names[key]}</text></g>`;
+  };
+  return `<svg class="press-map" viewBox="0 0 340 256" text-anchor="middle" role="img"
+    aria-label="Жим лёжа. Основная нагрузка на грудные мышцы. Также работают плечи, трицепсы и пресс.">
+    <defs>${gradients('tour')}</defs>
+    <g transform="translate(6 1) scale(.72)">${figure(front, main, support, 'Спереди')}</g>
+    <g transform="translate(107 1) scale(.72)">${figure(rear, main, support, 'Сзади')}</g>
+    <text class="map-heading" x="170" y="33">Жим лёжа</text>
+    ${tag('chest', 61, 75, 56)}
+    ${tag('shoulder', 88, 251, 52)}
+    ${tag('triceps', 115, 248, 72)}
+    ${tag('abs', 142, 68, 87)}
+    <g class="map-key">
+      <circle cx="170" cy="170" r="4" fill="#ff6379"/><text x="170" y="188">Основные</text>
+      <circle cx="170" cy="206" r="4" fill="#81c6ff"/><text x="170" y="224">Помогают</text>
+    </g></svg>`;
+}
 export function anatomy(id, history, today, draftIds = null) {
   const active = new Set(),
     secondary = new Set(),

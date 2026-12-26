@@ -1,32 +1,33 @@
+import { pressPreview } from './anatomy.js?v=182';
 import config from './cloud-settings.js?v=172';
 
 const root = document.querySelector('#entry');
 const slides = [
   [
     'Тренировки',
-    'Ещё один подход',
-    'Записывай вес и повторы прямо в зале. Перед следующим подходом сверяйся с предыдущим результатом.',
+    'Твой дневник',
+    'Записывай вес, повторы, время и дистанцию. Для каждого упражнения есть пошаговая инструкция по технике выполнения.',
     `<div class="ex-head"><svg width="48" height="48" viewBox="0 0 48 48" stroke="currentColor" fill="none" stroke-width="4" stroke-linecap="round"><g transform="rotate(-35 24 24)"><path d="M4 19v10M11 12v24M11 24h26M37 12v24M44 19v10"/></g></svg><b>Жим лёжа</b></div>
     ${['40 кг × 12', '45 кг × 10', '50 кг × 8'].map((v, i) => `<div class="ex-line"><span>Подход ${i + 1}</span><b>${v}</b><i>✓</i></div>`).join('')}`,
   ],
   [
     'Питание',
     'Меню на неделю',
-    'Замени один обед или измени порцию. Остальные блюда останутся на месте, а список покупок пересчитается.',
+    'FORMA подберёт меню под твои параметры, цель и вкусы. В каждом из 280 рецептов есть список продуктов с весом и способ приготовления.',
     `<div class="dish"><div class="plate"><div></div></div><div><small>Обед · среда</small><b>Лосось с рисом</b></div></div>
    <div class="ex-line">Лосось <b>150 г</b></div><div class="ex-line">Рис <b>70 г</b></div><div class="ex-line">Овощи <b>180 г</b></div>`,
   ],
   [
     'Прогресс',
     'Неделя в цифрах',
-    'Сравнивай нагрузку по видам активности. В итогах недели видно, что уже получилось и на чём сосредоточиться дальше.',
+    'Для каждого вида активности есть свой график. Следи за прогрессом в зале, на пробежке и в бассейне.',
     `<small>Кардио за неделю</small><strong>120 мин</strong><div class="ex-bars">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((v, i) => `<div><b>${[20, 0, 30, 15, 0, 45, 10][i] || ''}</b><i></i>${v}</div>`).join('')}</div>`,
   ],
   [
-    'Синхронизация',
-    'Один дневник',
-    'Отметь воду на телефоне. Войди с компьютера под тем же аккаунтом, чтобы увидеть запись и продолжить день.',
-    `<div class="screens"><div><small>Сегодня · Вода</small><strong>750 мл</strong><span><svg width="70" height="18" viewBox="0 0 70 18" fill="currentColor"><path d="M2 2h16l-2 14H4z M27 2h16l-2 14H29z M52 2h16l-2 14H54z"/></svg></span></div><div><svg width="20" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1C9 6 4 11 4 15a8 8 0 0 0 16 0c0-4-5-9-8-14Z"/><path d="M8 15q0 3 3 4" stroke="#fff" fill="none" stroke-width="1.5"/></svg><b>750 мл</b></div></div><div class="synced">✓ Синхронизировано</div>`,
+    'Карта мышц',
+    'Твой план тренировок',
+    'FORMA составит программу под твою цель. Выбери упражнение и посмотри, какие мышцы выполняют основную работу, а какие помогают.',
+    pressPreview(),
   ],
 ];
 const waves = `<svg viewBox="0 0 560 370" preserveAspectRatio="none" class="silk" aria-hidden="true"><defs><linearGradient id="stroke"><stop stop-color="#ff7966"/><stop offset=".48" stop-color="#ffdfad"/><stop offset="1" stop-color="#ff9a94"/></linearGradient></defs><g stroke="url(#stroke)" fill="none">${Array.from({ length: 42 }, (_, i) => `<path d="M-50 ${100 + i * 5} C 120 ${-160 + i * 13}, 290 ${570 - i * 11}, 605 ${40 + i * 6}"/>`).join('')}</g></svg>`;
@@ -65,7 +66,7 @@ function show(where) {
    <div class="tour-nav"><button data-go="prev" class="soft" aria-label="Назад">←</button>
    ${slide === slides.length - 1 ? '<button data-go="signup" class="hot">Зарегистрироваться</button>' : '<button data-go="next" class="hot">Дальше <span aria-hidden="true">→</span></button>'}</div>
    <button class="plain" data-go="login">Уже есть аккаунт? Войти</button>`,
-      `<div class="example" aria-hidden="true">${card}</div><small class="eg">Пример дневника</small>`,
+      `<div class="example${slide === 3 ? ' map-card' : ''}" aria-hidden="${slide !== 3}">${card}</div><small class="eg">${['Пример записи', 'Пример блюда', 'Пример статистики', 'Мышцы в упражнении'][slide]}</small>`,
     );
   } else if (page === 'login' || page === 'signup') {
     const signup = page === 'signup';
