@@ -11,9 +11,9 @@
     />
     <title>FORMA | Тренировки, питание, вес</title>
     <link rel="stylesheet" href="./styles.css" />
-    <link rel="stylesheet" href="./redesign.css?v=15" />
+    <link rel="stylesheet" href="./redesign.css?v=16" />
     <link rel="icon" href="./favicon.svg?v=12" type="image/svg+xml" />
-    <link rel="stylesheet" href="./motion.css?v=15" />
+    <link rel="stylesheet" href="./motion.css?v=16" />
   </head>
   <body>
     <a class="skip" href="#main">К содержанию</a>
@@ -37,15 +37,7 @@
         ><button data-nav="catalog">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 5h18v14H3zM12 5v14M6 9h3M15 9h3" /></svg
-          >Упражнения</button
-        ><button data-nav="history">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" /></svg
-          >История</button
-        ><button data-nav="weight">
-          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M7 9q5-4 10 0M12 12l2-4" /></svg
-          >Вес
+          >Упражнения
         </button>
       </nav>
       <div class="reach">
@@ -102,9 +94,10 @@
             aria-controls="drawer"
             aria-expanded="false"
             aria-label="Открыть меню"
+            aria-haspopup="dialog"
           >
             <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" /></svg></button
-          ><b class="phone-brand">FORMA</b>
+          ><button class="phone-brand" data-nav="journal" aria-label="На главную">FORMA</button>
           <div>
             <p id="today" class="today"></p>
           </div>
@@ -125,7 +118,7 @@
           </div>
         </header>
         <div id="status" role="status" aria-live="polite"></div>
-        <section id="view" aria-label="Содержимое"></section>
+        <section id="view" tabindex="-1" aria-label="Содержимое"></section>
         <footer>
           <span>FORMA · Дневник здоровья</span
           ><span
@@ -137,11 +130,12 @@
         </footer>
       </main>
     </div>
-    <dialog id="detail">
+    <dialog id="detail" aria-labelledby="detail-content-title">
+      <button class="round" id="detail-x" aria-label="Закрыть окно">×</button>
       <div id="detail-content"></div>
       <button id="close-detail" class="secondary wide">Закрыть</button>
     </dialog>
 
-    <script type="module" src="./app.js?v=15"></script>
+    <script type="module" src="./app.js?v=16"></script>
   </body>
 </html>

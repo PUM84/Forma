@@ -1,6 +1,6 @@
 import { policy } from './bmi.js';
-import { offsetDay } from './journal.js?v=15';
-import { assessment, weightAt, isStrength } from './training.js?v=15';
+import { offsetDay } from './journal.js?v=16';
+import { assessment, weightAt, isStrength } from './training.js?v=16';
 export function validateGoal(v, day, old = {}) {
   const b = policy(v, +v.kg);
   if (!b.valid) return { error: 'Эта цель недоступна при текущих параметрах.' };

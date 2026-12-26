@@ -1,5 +1,5 @@
 import { BY_ID } from './exercises.js';
-import { offsetDay } from './journal.js?v=15';
+import { offsetDay } from './journal.js?v=16';
 const names = {
   chest: 'Грудь',
   shoulder: 'Плечи',
@@ -90,31 +90,104 @@ const rear = [
 ];
 function figure(parts, active, secondary, label) {
   const paths = [...common, ...parts]
-    .map(
-      ([key, d]) =>
-        `<path class="${active.has(key) ? 'prime' : secondary.has(key) ? 'assist' : ''}" d="${d}"/>`,
-    )
+    .map(([key, d]) => {
+      const role = active.has(key) ? 'prime' : secondary.has(key) ? 'assist' : 'neutral';
+      return `<path class="${role}" data-muscle="${key}" d="${d}"><title>${names[key]}</title></path>`;
+    })
     .join('');
   const half = `<path class="skin" d="${outline}Z"/>${paths}`;
-  return `<g transform="translate(${label === 'Спереди' ? 78 : 237} 3)">${half}<g transform="scale(-1 1)">${half}</g><text y="343" text-anchor="middle">${label}</text></g>`;
+  return `<g transform="translate(${label === 'Спереди' ? 78 : 237} 3)"><ellipse cx="0" cy="320" rx="38" ry="3" opacity=".09"/>${half}<g transform="scale(-1 1)">${half}</g><text y="343" text-anchor="middle">${label}</text></g>`;
 }
-export function anatomy(id, history, today) {
+function gradients(prefix) {
+  return Object.entries({
+    prime: ['#ff6a73', '#d82148', '#991332'],
+    assist: ['#76baf8', '#3d80cc', '#204f99'],
+    neutral: ['#efe9e5', '#cabfbe', '#ad9da2'],
+    skin: ['#f4ebe2', '#e1d5cd', '#c9b9b6'],
+  })
+    .map(
+      ([role, c]) =>
+        `<linearGradient id="${prefix}-${role}" x1="0%" y1="0%" x2="95%" y2="35%"><stop stop-color="${c[2]}"/><stop offset=".46" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient>`,
+    )
+    .join('');
+}
+export function anatomy(id, history, today, draftIds = null) {
   const active = new Set(),
     secondary = new Set(),
     week = offsetDay(today, -6);
-  const ids = id
-    ? [id]
-    : history.filter((w) => w.day >= week && w.day <= today).flatMap((w) => w.exercises.map((x) => x.id));
+  const ids = new Set(
+    id
+      ? [id]
+      : (draftIds ??
+          history
+            .filter((w) => !w.sample && w.day >= week && w.day <= today)
+            .flatMap((w) => w.exercises.map((x) => x.id))),
+  );
   for (const key of ids) {
     const [main, support] = muscles[key] || [[], []];
     main.forEach((x) => active.add(x));
     support.forEach((x) => secondary.add(x));
   }
   active.forEach((k) => secondary.delete(k));
+  const prefix = id ? 'detail' : 'overview';
+  const label = id ? BY_ID[id].name : draftIds ? 'текущее занятие' : 'последние семь дней';
   const legend = (set, title, cls) =>
-    set.size ? `<p><b class="${cls}">${title}</b> ${Array.from(set, (k) => names[k]).join(', ')}</p>` : '';
-  return `<section class="atlas"><svg viewBox="0 0 315 355" role="img" aria-label="Группы мышц · ${id ? BY_ID[id].name : 'последние семь дней'}">${figure(front, active, secondary, 'Спереди')}${figure(rear, active, secondary, 'Сзади')}</svg><div>
+    set.size
+      ? `<div class="muscle-list"><b class="${cls}">${title}</b>${Array.from(set, (k) => `<button type="button" data-muscle="${k}" aria-pressed="false">${names[k]}</button>`).join('')}</div>`
+      : '';
+  return `<section class="atlas" data-chart="${prefix}">
+ <div class="atlas-stage">
+ <svg viewBox="0 0 315 355" role="img" aria-label="Группы мышц · ${label}"><defs>${gradients(prefix)}</defs>${figure(front, active, secondary, 'Спереди')}${figure(rear, active, secondary, 'Сзади')}</svg>
+ <div class="atlas-turn" role="group" aria-label="Ракурс">${['Обзор', 'Спереди', 'Сзади'].map((x, i) => `<button type="button" data-angle="${i}" aria-pressed="${!i}">${x}</button>`).join('')}</div></div>
+ <div class="atlas-key">
  ${legend(active, 'Основные', 'lead')}${legend(secondary, 'Вспомогательные', 'aid')}
  ${!active.size ? '<p>Заверши тренировку, чтобы увидеть задействованные группы.</p>' : ''}
- <small>Схема показывает типичное участие мышц, без оценки степени нагрузки и восстановления.</small></div></section>`;
+ <div class="atlas-focus" aria-live="polite"><span>Нажми на мышцу, чтобы выделить её.</span> <button type="button" hidden data-action="atlas-reset">Показать все</button></div>
+ <small>Цвет показывает роль мышц в упражнении. Степень нагрузки и восстановление здесь не оцениваются.</small></div></section>`;
+}
+export function turnAtlas(atlas, angle, reset = true) {
+  const svg = atlas.querySelector('svg');
+  atlas.classList.toggle('single', angle !== '0');
+  if (reset && atlas.dataset.focus) focusMuscle(atlas, '');
+  atlas
+    .querySelectorAll('button[data-angle]')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.angle === angle)));
+  svg.setAttribute('viewBox', ['0 0 315 355', '0 0 156 355', '159 0 156 355'][angle]);
+  svg
+    .querySelectorAll(':scope > g')
+    .forEach((group, i) => group.classList.toggle('away', angle !== '0' && Number(angle) !== i + 1));
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    svg.animate(
+      [
+        { transform: 'rotateY(-70deg)', opacity: 0.35 },
+        { transform: 'rotateY(0)', opacity: 1 },
+      ],
+      { duration: 380, easing: 'ease-out' },
+    );
+}
+export function focusMuscle(atlas, key) {
+  const focus = atlas.dataset.focus === key ? '' : key;
+  atlas.dataset.focus = focus;
+  const paths = Array.from(atlas.querySelectorAll('path[data-muscle]'));
+  const selected = paths.find((x) => x.dataset.muscle === focus);
+  if (selected) {
+    const visible = paths.some((x) => x.dataset.muscle === focus && !x.closest('.away'));
+    if (!visible) turnAtlas(atlas, '0', false);
+  }
+  for (const x of paths) {
+    x.classList.toggle('selected', x.dataset.muscle === focus);
+    x.classList.toggle('dim', Boolean(focus) && x.dataset.muscle !== focus);
+  }
+  atlas
+    .querySelectorAll('button[data-muscle]')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.muscle === focus)));
+  const note = selected?.classList.contains('prime')
+    ? 'основная группа'
+    : selected?.classList.contains('assist')
+      ? 'вспомогательная группа'
+      : 'без отметки';
+  atlas.querySelector('.atlas-focus span').textContent = focus
+    ? names[focus] + ' · ' + note
+    : 'Нажми на мышцу, чтобы выделить её.';
+  atlas.querySelector('[data-action=atlas-reset]').hidden = !focus;
 }

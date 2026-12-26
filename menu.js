@@ -26,7 +26,7 @@ export function preferences(groups, excluded, favorites) {
     favorites: favorites.filter((id) => ids.includes(id) && !excluded.includes(id)),
   };
 }
-export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0, sizes = {}) {
+export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0, sizes = {}, selected = {}) {
   const all = eligible(prefs);
   const ordinal = Date.parse(day + 'T00:00:00Z') / 86400000;
   const portions = { breakfast: 0.25, lunch: 0.35, dinner: 0.28, snack: 0.12 };
@@ -75,11 +75,17 @@ export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0, sizes 
     const min = Math.min(...pool.map((i) => i.repeats));
     const candidates = pool.filter((x) => x.repeats === min);
     const offset = typeof shift === 'number' ? shift : shift[slot] || 0;
+    // Сохраняем выбор только среди блюд, разрешённых текущими предпочтениями.
+    const chosen = sizes[slot]?.id || selected[slot];
     const item =
+      pool.find(({ r }) => r.id === chosen) ||
       candidates[(Math.abs(ordinal) * (2 * index + 1) + offset) % Math.min(17 + index, candidates.length)];
     Object.keys(item.r.items).forEach((k) => used.add(k));
     const count =
-      sizes[slot]?.id === item.r.id
+      sizes[slot]?.id === item.r.id &&
+      Number.isFinite(sizes[slot].value) &&
+      sizes[slot].value >= 0.1 &&
+      sizes[slot].value <= 2
         ? sizes[slot].value
         : budget
           ? Math.min(2, Math.max(0.5, Math.round((10 * budget) / item.n.kcal) / 10))

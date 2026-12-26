@@ -1,10 +1,10 @@
 import { normalizeProfile } from './bmi.js';
-import { validateGoal, progress, schedule } from './goals.js?v=15';
+import { validateGoal, progress, schedule } from './goals.js?v=16';
 import { FOODS, RECIPES } from './food-data.js';
-import { isoDay, validDay } from './journal.js?v=15';
+import { isoDay, validDay } from './journal.js?v=16';
 export const WELLNESS_KEY = 'forma-local-wellness-v1';
-import { slots, bans, eligible, preferences, dailyMenu } from './menu.js?v=15';
-import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js?v=15';
+import { slots, bans, eligible, preferences, dailyMenu } from './menu.js?v=16';
+import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js?v=16';
 import { BY_ID } from './exercises.js';
 const foodMap = new Map(FOODS.map((f) => [f.id, f]));
 const recipes = new Map(RECIPES.map((r) => [r.id, r]));
@@ -251,12 +251,13 @@ export function createWellness({ storage, today, render, notice, history }) {
       recipeNutrition,
       saved.shift || 0,
       saved.sizes,
+      saved.selected,
     );
   }
   function updateMenu(changes) {
     save({ ...state, menus: { ...state.menus, [mealDay]: { ...state.menus?.[mealDay], ...changes } } });
   }
-  function dashboard() {
+  function dashboard(hasDraft) {
     const info = dayInfo(today),
       p = state.profile,
       plan = schedule(state, history(), today);
@@ -270,13 +271,13 @@ export function createWellness({ storage, today, render, notice, history }) {
            return `<div class="log-row"><div><small>${slots[i.slot]}${eaten.length ? ' · записано' : ''}</small><strong>${eaten.length ? eaten.map((m) => esc(m.name)).join(', ') : esc(i.recipe?.name || 'Добавь своё блюдо')}</strong></div><b>${eaten.length ? Math.round(mealTotals(eaten).kcal) : i.recipe ? Math.round(i.macros.kcal) : ''}</b></div>`;
          })
          .join('') + '<p class="sub">Энергия в ккал · без отметки показан план</p>'
-     : '<p class="sub">Отметь любимые продукты и исключения, чтобы увидеть завтрак, обед, ужин и перекус.</p><button class="secondary wide" data-action="today-food">Подобрать меню</button>'
+     : '<svg class="meal-sketch" viewBox="0 0 310 134" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="155" cy="67" r="60" fill="var(--rose)" stroke="none"/><circle cx="155" cy="67" r="48"/><circle cx="155" cy="67" r="36" opacity=".3"/><path d="M66 21v24q0 12 10 12t10-12V21M76 21v24M76 57v55M235 111V23q-15 12-15 43h15M137 88q0-26 35-41-1 35-35 41zm1-1 21-23M139 72q-10-12-5-26 10 3 15 13"/><path d="M98 22h12M104 16v12M202 111h12M208 105v12"/></g></svg><p class="sub">Отметь любимые продукты и исключения, чтобы увидеть завтрак, обед, ужин и перекус.</p><button class="secondary wide" data-action="today-food">Подобрать меню</button>'
  }
  </section><div><section id="water" class="panel">${water()}</section>
  <section class="panel"><p class="eyebrow">РАСПИСАНИЕ НА СЕГОДНЯ</p><h2>${plan.done || !plan.sport ? '' : esc(p.time || '18:00') + ' · '}${esc(plan.title)}</h2>
- <p class="sub">${plan.note || ''} ${plan.done ? '' : 'Время можно изменить в профиле.'}</p>
- ${plan.done ? '<button class="secondary wide" data-action="another">Записать ещё тренировку</button>' : ''}
- <button class="primary wide" data-action="begin">${plan.done ? 'Посмотреть тренировку' : 'Записать тренировку сейчас'}</button>
+ <p class="sub">${plan.note || ''} ${plan.sport ? 'Время можно изменить в профиле.' : ''}</p>
+ ${plan.done || hasDraft ? '<button class="secondary wide" data-action="another">' + (hasDraft ? 'Продолжить тренировку' : 'Записать ещё тренировку') + '</button>' : ''}
+  ${plan.done || !hasDraft ? '<button class="primary wide" data-action="begin">' + (plan.done ? 'Последняя тренировка' : 'Записать тренировку сейчас') + '</button>' : ''}
  ${plan.done ? '' : `<details><summary>Изменить занятие</summary>${planForm(info.plan, true)}</details>`}</section></div></div>`;
   }
   function dayInfo(date = mealDay) {
@@ -306,7 +307,17 @@ export function createWellness({ storage, today, render, notice, history }) {
       check.flags.push(
         'Суммарная оценка выходит за диапазон модели. Проверь длительность и интенсивность занятия.',
       );
-    return { check, w, plan, extra, target, manual, active };
+    return {
+      check,
+      w,
+      plan,
+      extra,
+      target,
+      manual,
+      active,
+      sessions: sessions.length,
+      counted: parts.length,
+    };
   }
   function suggestions(info, rows) {
     const { check, w, plan, extra, target, manual, active } = info;
@@ -317,7 +328,7 @@ export function createWellness({ storage, today, render, notice, history }) {
     return `<section class="panel"><div class="panel-title"><h2>${w ? 'День тренировки' : plan ? 'Тренировка в плане' : 'Нагрузка за день'}</h2><button class="text-btn" data-action="prefs">Предпочтения</button></div>
  ${
    w
-     ? `<p class="sub">Учтена запись из журнала. ${!active ? 'Для оценки нужны вес на эту дату и длительность нагрузки.' : ''}</p>`
+     ? `<p class="sub">Занятий за день · ${info.sessions}. ${info.counted < info.sessions ? 'С оценкой расхода · ' + info.counted + '. Для расчёта нужны вес на эту дату и длительность нагрузки.' : ''}</p>`
      : `<details ${plan ? 'open' : ''}><summary>Запланировать тренировку</summary>
  ${planForm(plan)}<p class="sub">После завершения занятия запись из журнала заменит план в расчёте.</p></details>`
  }
@@ -496,6 +507,7 @@ export function createWellness({ storage, today, render, notice, history }) {
  ${a.flags.length ? `<p class="callout">${a.flags.join(' ')} Это ограничение автоматического подбора в FORMA. ИМТ сам по себе не устанавливает диагноз и не запрещает менять вес. Согласуй цель с врачом.</p>` : ''}
  ${a.base && !p.kcal ? `<h3>≈ ${fmt(a.base)} ккал</h3><p class="sub">Оценка на день без тренировки. Фактическая потребность может отличаться.</p>` : ''}
  <details><summary>Как считаем</summary><p>Для взрослых от 20 до 64 лет оцениваем обмен в покое по Миффлину и Сан Жеору. Умножаем на условный коэффициент повседневной активности 1,25 / 1,45 / 1,65. В модели меню для набора добавляем 5%, для снижения вычитаем 7%. Поправки применяются только при сохранённой числовой цели и ИМТ от 18,5 до менее 25. Это настройки приложения, точность индивидуально не проверена.</p><p>Расход за занятие ≈ MET × вес в кг × часы. Для меню вычитаем 1 MET покоя. Интенсивность выбираешь сам. Рост входит в расчёт суточной потребности. Для MET используем массу тела и длительность нагрузки.</p><a href="https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html" target="_blank" rel="noreferrer">CDC</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noreferrer">Mifflin et al.</a> · <a href="https://pacompendium.com/" target="_blank" rel="noreferrer">Compendium 2024</a></details></section>
+ <button type="button" class="secondary wide" data-nav="weight">Динамика веса</button>
  <section class="panel"><h2>С чего начать</h2>
  <p class="sub">${a.flags.length ? 'Обсуди с врачом короткие прогулки по ровной поверхности и вставания с устойчивого стула без отягощений. Если лёгкая нагрузка разрешена, сохраняй темп, при котором легко говорить. Вес отягощений и длительность подбирают индивидуально.' : 'В журнале доступен пример занятия по цели, опыту и месту тренировки. Начни с лёгкой разминки и избегай движений через боль.'}</p>
  <p class="sub">Для обычного рациона сочетай овощи, крупы и доступный источник белка, например бобовые, рыбу или яйца с учётом переносимости. При назначенной диете следуй указаниям врача.</p><button class="text-btn" data-nav="journal">Открыть журнал<i class="forward" aria-hidden="true"></i></button></section>
@@ -515,7 +527,11 @@ export function createWellness({ storage, today, render, notice, history }) {
     drink(delta) {
       const n = Math.max(0, (Number(state.water?.[today]) || 0) + delta);
       save({ ...state, water: { ...state.water, [today]: n } });
-      document.querySelector('#water').innerHTML = water();
+      const panel = document.querySelector('#water');
+      panel.innerHTML = water();
+      panel
+        .querySelector(delta < 0 && n ? '[data-action=undo-water]' : '[data-action=drink]')
+        .focus({ preventScroll: true });
     },
     rollover(d, busy = false) {
       today = d;
@@ -622,7 +638,10 @@ export function createWellness({ storage, today, render, notice, history }) {
       }
       if (a === 'shuffle') {
         const old = state.menus?.[mealDay]?.shift || 0;
-        updateMenu({ shift: old + 1, sizes: {} });
+        const { check, target } = dayInfo();
+        const ideas = dailyMenu(state.prefs, mealDay, check.mode, target, recipeNutrition, old + 1);
+        const selected = Object.fromEntries(ideas.filter((i) => i.recipe).map((i) => [i.slot, i.recipe.id]));
+        updateMenu({ shift: old + 1, sizes: {}, selected });
         render();
         return true;
       }

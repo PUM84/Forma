@@ -1,6 +1,6 @@
 import { policy } from './bmi.js';
 import { BY_ID } from './exercises.js';
-import { offsetDay } from './journal.js?v=15';
+import { offsetDay } from './journal.js?v=16';
 
 // Приближения по видам активности из Adult Compendium 2024.
 // Три уровня нагрузки условны. Для статики используем аналогичные движения.

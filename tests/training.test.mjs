@@ -167,3 +167,27 @@ test('выбор упражнения учитывает последние се
   assert.ok(sessionPlan(s, d, [recent]).some((x) => x.id === 'pulldown'));
   assert.ok(sessionPlan(s, d, [{ ...recent, day: '2026-12-15' }]).some((x) => x.id === 'row'));
 });
+test('ручной размер порции не сбрасывается при изменении нагрузки', () => {
+  const prefs = preferences([], [], []);
+  const meal = (kcal, sizes = {}, selected = {}, p = prefs) =>
+    dailyMenu(p, '2026-12-26', 'keep', kcal, recipeNutrition, 1, sizes, selected);
+  const before = meal(2200);
+  const selected = Object.fromEntries(before.map((i) => [i.slot, i.recipe.id]));
+  const sizes = { breakfast: { id: selected.breakfast, value: 1.3 } };
+  const after = meal(2500, sizes, selected);
+  assert.equal(after[0].count, 1.3);
+  assert.deepEqual(
+    after.map((i) => i.recipe.id),
+    before.map((i) => i.recipe.id),
+  );
+  const blocked = Object.keys(before[0].recipe.items)[0];
+  const filtered = meal(2500, sizes, selected, preferences([], [blocked], []));
+  assert.ok(filtered.every((i) => !i.recipe || !(blocked in i.recipe.items)));
+});
+test('карта черновика отделена от недельной сводки', () => {
+  const history = [{ day: d, exercises: [{ id: 'press' }] }];
+  const daily = anatomy(null, history, d, ['calf']);
+  assert.match(daily, /class="prime" data-muscle="calf"/);
+  assert.doesNotMatch(daily, /class="prime" data-muscle="chest"/);
+  assert.match(anatomy(null, history, d), /class="prime" data-muscle="chest"/);
+});
