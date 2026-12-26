@@ -1,5 +1,5 @@
 import { BY_ID } from './exercises.js';
-import { offsetDay } from './journal.js?v=16';
+import { offsetDay } from './journal.js?v=181';
 const names = {
   chest: 'Грудь',
   shoulder: 'Плечи',

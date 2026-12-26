@@ -40,7 +40,7 @@ let page,
   busy = false,
   touch;
 const cloud = () =>
-  (client ??= import('./cloud.js?v=18')
+  (client ??= import('./cloud.js?v=181')
     .then((m) => m.connect(localStorage))
     .catch((e) => {
       client = null;
@@ -83,11 +83,12 @@ function show(where) {
   }
   root.dataset.page = page;
 }
-function fields(slot, signup) {
+function fields(slot, signup, immediate = false) {
   const pw = signup ? 'new-password' : 'current-password';
   const pass = (name, label) =>
     `<label>${label}<input type="password" name="${name}" autocomplete="${pw}" required ${signup ? 'minlength="10"' : ''}></label>`;
   slot.innerHTML = `<form method="post" id="entry-form">
+ ${signup && immediate ? '<small>Вход сразу после регистрации. Проверь адрес и сохрани пароль. Восстановление по почте пока недоступно.</small>' : ''}
  <label>Электронная почта<input type="email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
  ${pass('password', signup ? 'Пароль · от 10 символов' : 'Пароль')}
  ${signup ? pass('repeat', 'Повтори пароль') : ''}
@@ -119,6 +120,11 @@ function fields(slot, signup) {
     }
     const values = { email: f.email.value, password: f.password.value, copy: f.copy?.checked ? 'on' : '' };
     busy = true;
+    f.visible.checked = false;
+    f.visible.onchange();
+    const submit = form.querySelector('button[type=submit]');
+    const label = submit.textContent;
+    submit.textContent = signup ? 'Создаём аккаунт…' : 'Входим…';
     root.querySelectorAll('button').forEach((b) => (b.disabled = true));
     try {
       const account = await cloud();
@@ -132,6 +138,7 @@ function fields(slot, signup) {
       note.textContent = 'Не удалось войти. Проверь интернет и доступ браузера к хранилищу.';
     } finally {
       busy = false;
+      submit.textContent = label;
       root.querySelectorAll('button').forEach((b) => (b.disabled = false));
     }
   };
@@ -151,7 +158,7 @@ async function checkRegistration(slot) {
         '<div class="closed"><b>Регистрация пока закрыта</b><p>Посмотри, как устроен дневник. Если у тебя уже есть аккаунт, войди по почте.</p></div>';
       return;
     }
-    fields(slot, true);
+    fields(slot, true, cfg.mailer_autoconfirm === true);
   } catch {
     slot.innerHTML =
       'Не удалось проверить доступность регистрации.<button class="soft" data-go="signup">Повторить</button>';
@@ -203,7 +210,7 @@ async function boot() {
     if (sessionStorage.getItem('forma-auth')) {
       const account = await cloud();
       if (account.signedIn) {
-        const { start } = await import('./app.js?v=18');
+        const { start } = await import('./app.js?v=181');
         document.body.classList.remove('locked');
         start(account);
         root.remove();

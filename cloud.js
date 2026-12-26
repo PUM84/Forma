@@ -1,6 +1,6 @@
 import config from './cloud-settings.js?v=172';
-import { KEY, load } from './journal.js?v=16';
-import { WELLNESS_KEY, readWellness } from './wellness.js?v=17';
+import { KEY, load } from './journal.js?v=181';
+import { WELLNESS_KEY, readWellness } from './wellness.js?v=181';
 const keys = [KEY, WELLNESS_KEY];
 
 export function validateData(payload) {
@@ -26,10 +26,34 @@ export async function exchange(client, uid, version, payload) {
   if (error && error.code !== '23505') throw error;
   return data?.revision ?? null;
 }
+// Compare by storage key. JSONB can change the order of object fields.
+export function sameDiary(a, b) {
+  return a?.version === 1 && b?.version === 1 && keys.every((k) => Object.hasOwn(a, k) && a[k] === b[k]);
+}
+export function readCache(raw) {
+  const value = JSON.parse(raw);
+  if (!Number.isSafeInteger(value?.revision) || value.revision < 0 || typeof value.dirty !== 'boolean')
+    throw Error('Неверная версия');
+  validateData(value.payload);
+  return value;
+}
 export async function connect(store, env = config) {
   if (!env) throw Error('Нет подключения');
   const { createClient } = await import('./vendor/supabase.js');
   const client = createClient(env.url, env.key, {
+    global: {
+      fetch: (input, options = {}) => {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        const timeout = setTimeout(cancel, 16000);
+        if (options.signal?.aborted) cancel();
+        options.signal?.addEventListener('abort', cancel, { once: true });
+        return fetch(input, { ...options, signal: controller.signal }).finally(() => {
+          clearTimeout(timeout);
+          options.signal?.removeEventListener('abort', cancel);
+        });
+      },
+    },
     auth: {
       storage: sessionStorage,
       storageKey: 'forma-auth',
@@ -45,6 +69,9 @@ export async function connect(store, env = config) {
   let busy = false,
     timer,
     conflict = false,
+    offeredRevision,
+    retry = 0,
+    closing = false,
     cache,
     status = '';
   const cacheKey = 'forma-session-' + uid;
@@ -55,12 +82,17 @@ export async function connect(store, env = config) {
     else if (alert) document.dispatchEvent(new CustomEvent('forma-sync-alert', { detail: text }));
   };
   const notice = () => '<p role="status" id="cloud-message" class="sub">' + status + '</p>';
-  async function guard(fn) {
+  async function guard(fn, auto = false) {
     if (busy) return;
     busy = true;
     try {
       return await fn();
     } catch {
+      if (auto && cache?.dirty && !conflict && !closing && retry < 3) {
+        queue([2500, 7500, 20000][retry++]);
+        message('Нет связи. Повторим отправку автоматически. Не закрывай вкладку.', retry === 1);
+        return;
+      }
       message(
         cache?.dirty
           ? 'Не отправлено в облако. Не закрывай вкладку. Повтори синхронизацию в профиле.'
@@ -124,7 +156,18 @@ export async function connect(store, env = config) {
         }
         const row = await remote(id);
         const k = 'forma-session-' + id;
-        if (!sessionStorage.getItem(k)) {
+        const previous = sessionStorage.getItem(k);
+        let pending;
+        if (previous) {
+          try {
+            pending = readCache(previous).dirty;
+          } catch {
+            message('Повреждена копия во вкладке. Попробуй войти в новой вкладке.');
+            await client.auth.signOut({ scope: 'local' });
+            return;
+          }
+        }
+        if (!pending) {
           const copy = !row && form.copy === 'on';
           const payload = row
             ? validateData(row.payload)
@@ -155,22 +198,46 @@ export async function connect(store, env = config) {
     cache = next;
   };
   const cached = sessionStorage.getItem(cacheKey);
-  if (!cached) {
-    await client.auth.signOut({ scope: 'local' });
-    return connect(store, env);
+  try {
+    cache = readCache(cached);
+  } catch {
+    // An interrupted login may leave a session without a usable cache.
+    // Recover only from the owner's row, never from a guest or empty diary.
+    const {
+      data: { user },
+      error,
+    } = await client.auth.getUser();
+    if (error || user?.id !== uid) throw Error();
+    const row = await remote(uid);
+    if (!row && cached) throw Error();
+    if (cached) sessionStorage.setItem(cacheKey + '-damaged', cached);
+    persist({
+      payload: row ? validateData(row.payload) : { version: 1, [KEY]: null, [WELLNESS_KEY]: null },
+      revision: row?.revision || 0,
+      dirty: false,
+    });
   }
-  cache = JSON.parse(cached);
-  validateData(cache.payload);
-  function queue() {
+  function queue(delay = 550) {
     clearTimeout(timer);
-    timer = setTimeout(sync, 550);
+    if (!closing && !conflict) timer = setTimeout(sync, delay);
   }
-  function collision() {
+  function collision(row, changed = false) {
     conflict = true;
-    message('Есть изменения на другом устройстве. Выбери версию в профиле.', true);
+    offeredRevision = row?.revision;
+    message(
+      changed
+        ? 'Облако снова изменилось. Ничего не перезаписано. Выбери версию ещё раз.'
+        : cache.dirty
+          ? 'Есть изменения на другом устройстве. Выбери версию в профиле.'
+          : 'Есть новые записи. Загрузи их в профиле.',
+      true,
+    );
     document.querySelector('#resolve')?.removeAttribute('hidden');
+    const push = document.querySelector('[data-account="push"]');
+    if (push) push.hidden = !cache.dirty;
   }
   async function sync() {
+    if (closing) return;
     if (busy) {
       queue();
       return;
@@ -182,13 +249,24 @@ export async function connect(store, env = config) {
         data: { user },
         error,
       } = await client.auth.getUser();
+      if (error?.status === 401 || error?.name === 'AuthSessionMissingError') {
+        message('Сессия истекла. Обнови страницу и войди снова в этой вкладке.', true);
+        sessionStorage.removeItem('forma-auth');
+        clearTimeout(timer);
+        return;
+      }
       if (error || user?.id !== uid) throw Error();
       if (cache.dirty) {
         const prev = cache;
-        const revision = await exchange(client, uid, prev.revision, prev.payload);
+        let revision = await exchange(client, uid, prev.revision, prev.payload);
         if (!revision) {
-          collision();
-          return;
+          const row = await remote(uid);
+          if (!row) throw Error();
+          if (!sameDiary(row.payload, prev.payload)) {
+            collision(row);
+            return;
+          }
+          revision = row.revision;
         }
         persist({ ...cache, revision, dirty: prev !== cache });
         if (cache.dirty) {
@@ -203,36 +281,55 @@ export async function connect(store, env = config) {
           return;
         }
         if (row && row.revision !== cache.revision) {
-          message('На другом устройстве есть обновления. Открой профиль, чтобы загрузить их.', true);
-          document.querySelector('#resolve')?.removeAttribute('hidden');
-          conflict = true;
-          return;
+          if (!sameDiary(row.payload, cache.payload)) {
+            collision(row);
+            return;
+          }
+          persist({ ...cache, revision: row.revision });
         }
       }
+      retry = 0;
       message(
         'Синхронизировано · ' +
           new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
       );
-    });
+    }, true);
   }
   async function action(a) {
+    if (busy) {
+      message('Идёт синхронизация. Попробуй ещё раз через несколько секунд.');
+      return;
+    }
     if (a === 'sync') {
+      if (conflict) {
+        message('Сначала выбери версию дневника.');
+        return;
+      }
+      retry = 0;
       await sync();
       return;
     }
     if (a === 'logout') {
       if (busy) return;
       if (cache.dirty && !confirm('Несохранённые в облаке изменения будут потеряны. Выйти?')) return;
+      closing = true;
       clearTimeout(timer);
       await guard(async () => {
-        await client.auth.signOut({ scope: 'local' });
-        sessionStorage.removeItem(cacheKey);
-        sessionStorage.removeItem('forma-auth');
-        reload();
+        try {
+          await client.auth.signOut({ scope: 'local' });
+        } finally {
+          sessionStorage.removeItem(cacheKey);
+          sessionStorage.removeItem(cacheKey + '-damaged');
+          sessionStorage.removeItem('forma-auth');
+          cache.dirty = false;
+          reload();
+        }
       });
       return;
     }
     if (
+      !conflict ||
+      (a === 'push' && !cache.dirty) ||
       !['pull', 'push'].includes(a) ||
       !confirm(
         a === 'pull'
@@ -244,11 +341,12 @@ export async function connect(store, env = config) {
     await guard(async () => {
       const before = cache,
         row = await remote(uid);
-      if (before !== cache) {
-        collision();
+      if (before !== cache || row?.revision !== offeredRevision) {
+        collision(row, true);
         return;
       }
       if (!row) throw Error();
+      validateData(row.payload);
       if (a === 'pull') {
         persist({ payload: validateData(row.payload), revision: row.revision, dirty: false });
         reload();
@@ -260,7 +358,13 @@ export async function connect(store, env = config) {
       }
     });
   }
-  window.addEventListener('online', sync);
+  window.addEventListener('online', () => {
+    retry = 0;
+    queue(0);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) queue(100);
+  });
   window.addEventListener('focus', () => {
     if (!busy) queue();
   });
@@ -276,7 +380,13 @@ export async function connect(store, env = config) {
     storage: {
       getItem: (k) => cache.payload[k] ?? null,
       setItem: (k, value) => {
-        persist({ ...cache, payload: { ...cache.payload, [k]: value }, dirty: true });
+        if (closing) throw Error('Выход из аккаунта');
+        const payload = { ...cache.payload, [k]: value };
+        if (new TextEncoder().encode(JSON.stringify(payload)).length > 2999900)
+          throw Error('Дневник достиг лимита облачного хранилища.');
+        persist({ ...cache, payload, dirty: true });
+        retry = 0;
+        if (conflict) document.querySelector('[data-account="push"]')?.removeAttribute('hidden');
         if (!conflict) {
           message('Ожидает отправки');
           queue();
@@ -287,7 +397,7 @@ export async function connect(store, env = config) {
     html: () => `<section class="panel" id="account"><h2>Облачный дневник</h2>${notice()}
  <p class="sub">До отправки изменения хранятся в этой вкладке. Проверь статус перед её закрытием.</p>
  <div id="resolve" ${conflict ? '' : 'hidden'}><button class="secondary wide" data-account="pull">Загрузить из облака</button>
- <button class="secondary wide" data-account="push">Оставить эту версию</button></div>
+ <button class="secondary wide" data-account="push" ${cache.dirty ? '' : 'hidden'}>Оставить эту версию</button></div>
  <button class="secondary wide" data-account="sync">Синхронизировать</button>
  <button class="text-btn" data-account="logout">Выйти</button></section>`,
   };

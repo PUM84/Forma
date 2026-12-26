@@ -10,11 +10,11 @@ import {
   foodTabs,
   weekView,
 } from './planner.js?v=17';
-import { offsetDay } from './journal.js?v=16';
+import { offsetDay } from './journal.js?v=181';
 import { normalizeProfile } from './bmi.js';
 import { validateGoal, progress, schedule } from './goals.js?v=17';
 import { FOODS, RECIPES } from './food-data.js';
-import { isoDay, validDay } from './journal.js?v=16';
+import { isoDay, validDay } from './journal.js?v=181';
 export const WELLNESS_KEY = 'forma-local-wellness-v1';
 import { slots, bans, eligible, preferences, dailyMenu } from './menu.js?v=16';
 import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js?v=16';
@@ -123,12 +123,20 @@ export function readWellness(storage) {
     const s = JSON.parse(raw);
     if (s?.version !== 1 || !Array.isArray(s.weights) || !Array.isArray(s.meals) || !s.profile) throw Error();
     const clean = putProfile(initial(), s.profile);
+    const latest = offsetDay(isoDay(), 2);
+    if (
+      s.water &&
+      (typeof s.water !== 'object' ||
+        Array.isArray(s.water) ||
+        Object.entries(s.water).some(([d, n]) => !validDay(d, latest) || !Number.isSafeInteger(n) || n < 0))
+    )
+      throw Error();
     for (const r of s.weights) {
-      day(r.date, isoDay());
+      day(r.date, latest);
       num(r.kg, 25, 350);
     }
     for (const r of s.meals) {
-      day(r.date, isoDay());
+      day(r.date, latest);
       if (!Object.hasOwn(slots, r.slot) || typeof r.id !== 'string' || typeof r.name !== 'string')
         throw Error();
       for (const k of keys) num(r[k], 0, 1e7);
@@ -252,7 +260,10 @@ export function createWellness({ storage, today, render, notice, history, accoun
  <button class="secondary">Применить</button></form>`;
   }
   let tab = 'day',
-    weekStart = validDay(state.weekStart, '2099-12-24') ? state.weekStart : today,
+    weekStart =
+      validDay(state.weekStart, '2099-12-24') && offsetDay(state.weekStart, 6) >= today
+        ? state.weekStart
+        : today,
     openDay = weekStart;
   const edits = new Map();
   function menuFor(date, info) {
@@ -590,6 +601,7 @@ export function createWellness({ storage, today, render, notice, history, accoun
     rollover(d, busy = false) {
       today = d;
       if (!busy) mealDay = d;
+      if (!busy && !edits.size && offsetDay(weekStart, 6) < today) weekStart = openDay = d;
     },
     render: (p) => (p === 'food' ? food() : p === 'weight' ? weight() : profile()),
     submit(form, v) {
@@ -713,6 +725,7 @@ export function createWellness({ storage, today, render, notice, history, accoun
           save({ ...state, menus, weekStart });
           dates(weekStart).forEach((d) => edits.delete(d));
         }
+        if (ready && state.weekStart !== weekStart) save({ ...state, weekStart });
         tab = 'shop';
         showFood();
         return true;
@@ -791,7 +804,7 @@ export function createWellness({ storage, today, render, notice, history, accoun
         const checked = { ...state.shop?.[weekStart] };
         if (el.checked) checked[el.dataset.product] = +el.value;
         else delete checked[el.dataset.product];
-        save({ ...state, shop: { ...state.shop, [weekStart]: checked } });
+        save({ ...state, weekStart, shop: { ...state.shop, [weekStart]: checked } });
         const boxes = document.querySelectorAll('[data-product]');
         document.querySelector('#bought').textContent =
           Array.from(boxes).filter((b) => b.checked).length + ' / ' + boxes.length;

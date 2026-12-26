@@ -12,7 +12,7 @@ import {
   isStrength,
   sessionPlan,
 } from './training.js?v=16';
-import { offsetDay } from './journal.js?v=16';
+import { offsetDay } from './journal.js?v=181';
 import { EXERCISES, BY_ID, TYPES, INTENSITIES } from './exercises.js';
 import {
   KEY,
@@ -26,8 +26,8 @@ import {
   removeWorkout,
   summarize,
   validDay,
-} from './journal.js?v=16';
-import { createWellness } from './wellness.js?v=17';
+} from './journal.js?v=181';
+import { createWellness } from './wellness.js?v=181';
 export function start(account) {
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>

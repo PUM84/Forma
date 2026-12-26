@@ -1,6 +1,6 @@
 import { planned, sports } from './planner.js?v=17';
 import { policy } from './bmi.js';
-import { offsetDay } from './journal.js?v=16';
+import { offsetDay } from './journal.js?v=181';
 import { assessment, weightAt, isStrength } from './training.js?v=16';
 export function validateGoal(v, day, old = {}) {
   const b = policy(v, +v.kg);

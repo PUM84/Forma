@@ -76,6 +76,8 @@ export function load(storage, today = isoDay()) {
     const raw = storage.getItem(KEY);
     if (raw === null) return { state: { version: 1, drafts: {}, history: [] }, warning: '' };
     const data = JSON.parse(raw);
+    // Dates already saved across the international date line can be ahead of local time.
+    const latest = offsetDay(today, 2);
     if (
       data?.version !== 1 ||
       !Array.isArray(data.history) ||
@@ -87,13 +89,13 @@ export function load(storage, today = isoDay()) {
     if (
       !data.history.every(
         (w) =>
-          isWorkout(w, today) &&
+          isWorkout(w, latest) &&
           typeof w.id === 'string' &&
           w.exercises.length &&
           w.exercises.every((e) => e.sets.length),
       ) ||
       new Set(data.history.map((w) => w.id)).size !== data.history.length ||
-      !Object.entries(data.drafts).every(([day, w]) => day === w.day && isWorkout(w, today))
+      !Object.entries(data.drafts).every(([day, w]) => day === w.day && isWorkout(w, latest))
     )
       throw Error();
     return { state: data, warning: '' };
