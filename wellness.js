@@ -1,5 +1,18 @@
+import {
+  sports,
+  planned,
+  parseRoutine,
+  dates,
+  snapshot,
+  changeDish,
+  groceries,
+  swapControl,
+  foodTabs,
+  weekView,
+} from './planner.js?v=17';
+import { offsetDay } from './journal.js?v=16';
 import { normalizeProfile } from './bmi.js';
-import { validateGoal, progress, schedule } from './goals.js?v=16';
+import { validateGoal, progress, schedule } from './goals.js?v=17';
 import { FOODS, RECIPES } from './food-data.js';
 import { isoDay, validDay } from './journal.js?v=16';
 export const WELLNESS_KEY = 'forma-local-wellness-v1';
@@ -128,13 +141,16 @@ export function readWellness(storage) {
       meals: s.meals,
       ...(pref ? { prefs: preferences(pref.groups, pref.excluded, pref.favorites) } : {}),
       ...(s.menus ? { menus: s.menus } : {}),
+      ...(s.routine ? { routine: s.routine, routineFrom: s.routineFrom } : {}),
+      ...(s.shop ? { shop: s.shop } : {}),
+      ...(s.weekStart ? { weekStart: s.weekStart } : {}),
       ...(s.plans ? { plans: s.plans } : {}),
     };
   } catch {
     return { ...initial(), readError: true };
   }
 }
-export function createWellness({ storage, today, render, notice, history }) {
+export function createWellness({ storage, today, render, notice, history, account }) {
   let state = readWellness(storage),
     mealDay = today,
     filter = '',
@@ -214,20 +230,14 @@ export function createWellness({ storage, today, render, notice, history }) {
  <div class="split"><button type="button" class="primary" data-action="drink">+ Стакан · 250 мл</button><button type="button" class="text-btn" data-action="undo-water" ${n ? '' : 'disabled'}>Отменить</button></div>`;
   }
   function planForm(plan, home = false) {
-    const labels = {
-      strength: 'Силовая',
-      walk: 'Ходьба',
-      run: 'Бег',
-      hike: 'Хайкинг',
-      swim: 'Плавание',
-      bike: 'Велосипед',
-      elliptical: 'Эллипс',
-      rowing: 'Гребля',
-    };
+    const labels = sports;
     return `<form data-form="${home ? 'home-plan' : 'plan'}" class="form-grid">
- <label>Занятие<select name="sport"><option value="">Снять свой план</option>${Object.entries(labels)
+ <label>Занятие<select name="sport"><option value="">По расписанию</option><option value="rest" ${plan?.id === 'rest' ? 'selected' : ''}>Отдых</option>${Object.entries(
+   labels,
+ )
    .map(([id, name]) => `<option value="${id}" ${plan?.id === id ? 'selected' : ''}>${name}</option>`)
    .join('')}</select></label>
+ <label>Время<input type="time" required name="startTime" value="${plan?.time || state.profile.time || '18:00'}"></label>
  <label>Минуты<input type="number" required name="duration" min="1" max="300" value="${esc(plan?.minutes ?? 30)}"></label>
  <label>Интенсивность<select name="effort">${[
    ['light', 'Лёгкая'],
@@ -241,6 +251,10 @@ export function createWellness({ storage, today, render, notice, history }) {
    .join('')}</select></label>
  <button class="secondary">Применить</button></form>`;
   }
+  let tab = 'day',
+    weekStart = validDay(state.weekStart, '2099-12-24') ? state.weekStart : today,
+    openDay = weekStart;
+  const edits = new Map();
   function menuFor(date, info) {
     const saved = state.menus?.[date] || {};
     return dailyMenu(
@@ -256,6 +270,30 @@ export function createWellness({ storage, today, render, notice, history }) {
   }
   function updateMenu(changes) {
     save({ ...state, menus: { ...state.menus, [mealDay]: { ...state.menus?.[mealDay], ...changes } } });
+  }
+  function weekData() {
+    const span = dates(weekStart);
+    const days = span.map((d) => edits.get(d) || menuFor(d, dayInfo(d)));
+    const ready = span.every(
+      (d, i) =>
+        !edits.has(d) &&
+        state.menus?.[d]?.approved &&
+        days[i].every((x) => x.recipe && x.recipe.id === state.menus[d].selected?.[x.slot]),
+    );
+    return {
+      start: weekStart,
+      days,
+      prefs: state.prefs,
+      tab,
+      ready,
+      open: openDay,
+      checked: state.shop?.[weekStart] || {},
+      plans: span.map((d) => planned(state, d)),
+    };
+  }
+  function showFood() {
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
   function dashboard(hasDraft) {
     const info = dayInfo(today),
@@ -273,18 +311,18 @@ export function createWellness({ storage, today, render, notice, history }) {
          .join('') + '<p class="sub">Энергия в ккал · без отметки показан план</p>'
      : '<svg class="meal-sketch" viewBox="0 0 310 134" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="155" cy="67" r="60" fill="var(--rose)" stroke="none"/><circle cx="155" cy="67" r="48"/><circle cx="155" cy="67" r="36" opacity=".3"/><path d="M66 21v24q0 12 10 12t10-12V21M76 21v24M76 57v55M235 111V23q-15 12-15 43h15M137 88q0-26 35-41-1 35-35 41zm1-1 21-23M139 72q-10-12-5-26 10 3 15 13"/><path d="M98 22h12M104 16v12M202 111h12M208 105v12"/></g></svg><p class="sub">Отметь любимые продукты и исключения, чтобы увидеть завтрак, обед, ужин и перекус.</p><button class="secondary wide" data-action="today-food">Подобрать меню</button>'
  }
- </section><div><section id="water" class="panel">${water()}</section>
- <section class="panel"><p class="eyebrow">РАСПИСАНИЕ НА СЕГОДНЯ</p><h2>${plan.done || !plan.sport ? '' : esc(p.time || '18:00') + ' · '}${esc(plan.title)}</h2>
- <p class="sub">${plan.note || ''} ${plan.sport ? 'Время можно изменить в профиле.' : ''}</p>
+ <button class="text-btn" data-action="food-week">Меню на неделю ›</button></section><div><section id="water" class="panel">${water()}</section>
+ <section class="panel"><p class="eyebrow">РАСПИСАНИЕ НА СЕГОДНЯ</p><h2>${plan.done || !plan.sport ? '' : esc(plan.time || p.time || '18:00') + ' · '}${esc(plan.title)}</h2>
+ <p class="sub">${plan.note || ''} ${plan.sport && !plan.time ? 'Время можно изменить в профиле.' : ''}</p>
  ${plan.done || hasDraft ? '<button class="secondary wide" data-action="another">' + (hasDraft ? 'Продолжить тренировку' : 'Записать ещё тренировку') + '</button>' : ''}
   ${plan.done || !hasDraft ? '<button class="primary wide" data-action="begin">' + (plan.done ? 'Последняя тренировка' : 'Записать тренировку сейчас') + '</button>' : ''}
- ${plan.done ? '' : `<details><summary>Изменить занятие</summary>${planForm(info.plan, true)}</details>`}</section></div></div>`;
+ ${plan.done ? '' : `<details><summary>Изменить занятие</summary>${planForm(info.plan, true)}</details>`}<button class="text-btn" data-action="routine">Расписание на неделю ›</button></section></div></div>`;
   }
   function dayInfo(date = mealDay) {
     const check = assessment(state, date);
     const sessions = history().filter((w) => w.day === date && !w.sample);
     const w = sessions.length > 0;
-    const plan = state.plans?.[date];
+    const plan = planned(state, date);
     const parts = sessions.map((x) => workoutEnergy(x, check.kg)).filter(Boolean);
     const active = w
       ? parts.length
@@ -335,7 +373,7 @@ export function createWellness({ storage, today, render, notice, history }) {
  ${check.mode === 'restore' ? '<p class="callout">Регулярное питание · в приоритете более питательные блюда с белком и перекус. Порции согласуй с врачом.</p>' : check.mode === 'balanced' ? '<p class="callout">Сбалансированное меню · в приоритете блюда с овощами и источниками белка. Автоматический дефицит отключён.</p>' : ''}
  <p class="callout">${manual ? 'Задан свой ориентир на весь день. Нагрузка повторно не прибавляется.' : target ? `${extra ? 'Базовый день · ' + fmt(check.base) + ' ккал. Нагрузка сверх покоя · +' + fmt(extra) + ' ккал. Итого ≈ ' + fmt(target) + ' ккал.' : 'День без учтённой нагрузки · ≈ ' + fmt(target) + ' ккал.'}` : check.flags.length ? check.flags.join(' ') + ' Начальные порции стандартные. Их можно изменить в карточках блюд. Изменение веса и нагрузку обсуди с врачом.' : 'Для расчёта укажи параметры в профиле, включая пол и вес на выбранную дату. Пока показаны обычные порции.'}</p>
  ${!target ? '<button class="text-btn" data-nav="profile">Перейти в профиль<i class="forward" aria-hidden="true"></i></button>' : ''}</section>
- <section class="panel"><div class="panel-title"><div><h2>Меню на день</h2><p class="sub">${incomplete ? 'Частичный подбор' : 'Весь вариант'} · ${macroText(total)}. ${incomplete ? 'Набор блюд не покрывает ориентир точно. Скорректируй порции в каталоге.' : 'Блюда не записываются автоматически.'}</p></div><button class="secondary" data-action="shuffle">Заменить</button></div>
+ <section class="panel"><div class="panel-title"><div><h2>Меню на день</h2><p class="sub">${incomplete ? 'Частичный подбор' : 'Весь вариант'} · ${macroText(total)}. ${incomplete ? 'Набор блюд не покрывает ориентир точно. Скорректируй порции в каталоге.' : 'Блюда не записываются автоматически.'}</p></div><button class="secondary" data-action="shuffle">Заменить всё</button></div>
  <div class="ideas">${ideas
    .map(({ slot, recipe: r, count, macros }) =>
      r
@@ -345,7 +383,7 @@ export function createWellness({ storage, today, render, notice, history }) {
      ([id, g]) => `<p>${esc(foodMap.get(id).name)} · ${fmt(g * count)} г (${esc(foodMap.get(id).state)})</p>`,
    )
    .join('')}<p>${esc(r.how)}</p></details>
- <label>Порция<select data-size="${slot}" data-recipe="${r.id}">${Array.from(
+ ${swapControl({ slot, recipe: r }, state.prefs)}<label>Порция<select data-size="${slot}" data-recipe="${r.id}">${Array.from(
    { length: 20 },
    (_, i) => (i + 1) / 10,
  )
@@ -359,6 +397,16 @@ export function createWellness({ storage, today, render, notice, history }) {
 
   function food() {
     if (!state.prefs || editing) return survey();
+    if (tab !== 'day')
+      return (
+        heading(
+          '04 / ПИТАНИЕ',
+          tab === 'week' ? 'Меню на неделю' : 'Покупки',
+          'Семь дней с выбранной даты.',
+        ) +
+        foodTabs(tab) +
+        weekView(weekData())
+      );
     const info = dayInfo();
     const rows = state.meals.filter((r) => r.date === mealDay),
       t = mealTotals(rows);
@@ -368,6 +416,7 @@ export function createWellness({ storage, today, render, notice, history }) {
         'Твой рацион',
         'Рацион на выбранную дату. Добавляй в дневник только то, что съешь.',
       ) +
+      foodTabs(tab) +
       `<div class="panel wellness-top"><div><label>День<input type="date" id="meal-day" max="${today}" value="${mealDay}"></label><p class="sub">КБЖУ ориентировочные. Порция соответствует указанному составу, проверяй аллергены и упаковку.</p></div><div class="nutrition-total"><small>Энергия за день</small><strong>${fmt(t.kcal)} <span>ккал</span></strong>${info.target ? `<small>Ориентир · ${fmt(info.target)} ккал</small>` : ''}</div></div><div class="metrics macro-metrics">${[
         ['Белки', 'p'],
         ['Жиры', 'f'],
@@ -457,7 +506,8 @@ export function createWellness({ storage, today, render, notice, history }) {
         .map(([v, l]) => `<option value="${v}" ${p[key] === v ? 'selected' : ''}>${l}</option>`)
         .join('')}</select></label>`;
     return (
-      heading('06 / ПРОФИЛЬ', 'Твои параметры', 'Профиль без входа. Данные хранятся только в этом браузере.') +
+      heading('06 / ПРОФИЛЬ', 'Твои параметры', 'Управляй данными и целью.') +
+      (account?.html() || '') +
       `
  <div class="workspace wellness-workspace"><section class="panel"><h2>1. Твои данные</h2>
  <form data-form="basics" class="stack-form">
@@ -523,7 +573,8 @@ export function createWellness({ storage, today, render, notice, history }) {
     },
     coach,
     dashboard,
-    resetMealDay() {
+    resetMealDay(week = false) {
+      tab = week ? 'week' : 'day';
       mealDay = today;
       editing = false;
     },
@@ -542,6 +593,13 @@ export function createWellness({ storage, today, render, notice, history }) {
     },
     render: (p) => (p === 'food' ? food() : p === 'weight' ? weight() : profile()),
     submit(form, v) {
+      if (form.dataset.form === 'routine') {
+        const routine = parseRoutine(v);
+        save({ ...state, routine, routineFrom: today });
+        render();
+        notice('Расписание сохранено. Утверждённые порции остались прежними.');
+        return true;
+      }
       if (form.dataset.form === 'basics') {
         const next = putProfile(state, { ...state.profile, ...v, caution: !!v.caution });
         if (!next.profile.height || !Number.isInteger(next.profile.age))
@@ -554,6 +612,7 @@ export function createWellness({ storage, today, render, notice, history }) {
       }
       if (form.dataset.form === 'survey') {
         const data = new FormData(form);
+        edits.clear();
         save({
           ...state,
           prefs: preferences(data.getAll('groups'), data.getAll('excluded'), data.getAll('favorites')),
@@ -569,7 +628,13 @@ export function createWellness({ storage, today, render, notice, history }) {
         const onDay = form.dataset.form === 'plan' ? mealDay : today;
         const plans = { ...state.plans };
         if (!v.sport) delete plans[onDay];
-        else plans[onDay] = { id: v.sport, minutes: num(v.duration, 1, 300), intensity: v.effort };
+        else
+          plans[onDay] = {
+            id: v.sport,
+            minutes: num(v.duration, 1, 300),
+            intensity: v.effort,
+            time: v.startTime,
+          };
         save({ ...state, plans });
         render();
         notice('План обновлён');
@@ -626,6 +691,53 @@ export function createWellness({ storage, today, render, notice, history }) {
       return true;
     },
     action(a, id) {
+      if (a === 'food-tab') {
+        tab = id;
+        showFood();
+        return true;
+      }
+      if (a === 'shift-week') {
+        const next = offsetDay(weekStart, Number(id));
+        if (next >= '2000-01-01' && next <= '2099-12-24') weekStart = openDay = next;
+        showFood();
+        return true;
+      }
+      if (a === 'save-week') {
+        const { days, ready } = weekData();
+        if (days.some((items) => items.some((x) => !x.recipe))) throw Error('Заполни все приёмы пищи');
+        if (!ready) {
+          const menus = { ...state.menus };
+          dates(weekStart).forEach((d, i) => {
+            menus[d] = { ...menus[d], ...snapshot(days[i]), approved: true };
+          });
+          save({ ...state, menus, weekStart });
+          dates(weekStart).forEach((d) => edits.delete(d));
+        }
+        tab = 'shop';
+        showFood();
+        return true;
+      }
+      if (a === 'copy-list') {
+        const { days, ready } = weekData();
+        if (!ready) return true;
+        const text = [
+          'FORMA · ' + weekStart + ' — ' + offsetDay(weekStart, 6),
+          ...groceries(days).map((f) => f.name + ' (' + f.state + ') · ' + fmt(f.grams) + ' г'),
+        ].join('\n');
+        const manual = () => {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.readOnly = true;
+          document.querySelector('.purchases').prepend(area);
+          area.select();
+          notice('Выделенный список можно скопировать');
+        };
+        if (navigator.clipboard)
+          navigator.clipboard.writeText(text).then(() => notice('Список скопирован'), manual);
+        else manual();
+        return true;
+      }
+
       if (a === 'prefs' || a === 'cancel-prefs') {
         editing = a === 'prefs';
         render();
@@ -644,7 +756,8 @@ export function createWellness({ storage, today, render, notice, history }) {
         const { check, target } = dayInfo();
         const ideas = dailyMenu(state.prefs, mealDay, check.mode, target, recipeNutrition, old + 1);
         const selected = Object.fromEntries(ideas.filter((i) => i.recipe).map((i) => [i.slot, i.recipe.id]));
-        updateMenu({ shift: old + 1, sizes: {}, selected });
+        edits.delete(mealDay);
+        updateMenu({ shift: old + 1, sizes: {}, selected, approved: false });
         render();
         return true;
       }
@@ -660,14 +773,67 @@ export function createWellness({ storage, today, render, notice, history }) {
       return true;
     },
     change(el) {
-      if (el.dataset?.size) {
-        updateMenu({
-          sizes: {
-            ...state.menus?.[mealDay]?.sizes,
-            [el.dataset.size]: { id: el.dataset.recipe, value: num(el.value, 0.1, 2) },
-          },
-        });
+      if (el.dataset?.weekday !== undefined) {
+        const field = el.closest('.routine-day').querySelector('fieldset');
+        field.hidden = field.disabled = !el.value || el.value === 'rest';
+        return true;
+      }
+      if (el.id === 'week-start') {
+        if (!validDay(el.value, '2099-12-24') || el.value < '2000-01-01') {
+          el.value = weekStart;
+          return true;
+        }
+        weekStart = openDay = el.value;
+        showFood();
+        return true;
+      }
+      if (el.dataset?.product) {
+        const checked = { ...state.shop?.[weekStart] };
+        if (el.checked) checked[el.dataset.product] = +el.value;
+        else delete checked[el.dataset.product];
+        save({ ...state, shop: { ...state.shop, [weekStart]: checked } });
+        const boxes = document.querySelectorAll('[data-product]');
+        document.querySelector('#bought').textContent =
+          Array.from(boxes).filter((b) => b.checked).length + ' / ' + boxes.length;
+        return true;
+      }
+      const slot = el.dataset?.swap || el.dataset?.portion || el.dataset?.size;
+      if (slot) {
+        const d = el.dataset.date || mealDay;
+        const items = (el.dataset.date && edits.get(d)) || menuFor(d, dayInfo(d));
+        const old = items.find((i) => i.slot === slot);
+        const next = changeDish(
+          items,
+          slot,
+          el.dataset.swap ? el.value : old.recipe.id,
+          el.dataset.swap ? null : Number(el.value),
+          state.prefs,
+          recipeNutrition,
+        );
+        const top = el.getBoundingClientRect().top;
+        const opened = Array.from(document.querySelectorAll('.menu-day[open]'), (e) => e.dataset.d);
+        const selector = el.dataset.date ? '[data-d="' + d + '"] ' : '';
+        if (el.dataset.date) {
+          edits.set(d, next);
+          openDay = d;
+        } else {
+          edits.delete(d);
+          updateMenu(snapshot(next));
+        }
         render();
+        for (const day of opened) {
+          const block = document.querySelector('[data-d="' + day + '"]');
+          if (block) block.open = true;
+        }
+        const control = document.querySelector(
+          selector +
+            '[data-' +
+            (el.dataset.swap ? 'swap' : el.dataset.size ? 'size' : 'portion') +
+            '="' +
+            slot +
+            '"]',
+        );
+        if (control) window.scrollBy({ top: control.getBoundingClientRect().top - top, behavior: 'instant' });
         return true;
       }
       if (el.form?.dataset.form === 'basics') return true;

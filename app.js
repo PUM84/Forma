@@ -1,6 +1,8 @@
+import { connect } from './cloud.js?v=17';
+import { routineForm } from './planner.js?v=17';
 import { setupGestures } from './gestures.js?v=161';
 import { anatomy, focusMuscle, turnAtlas } from './anatomy.js?v=16';
-import { progress, nextStep, schedule } from './goals.js?v=16';
+import { progress, nextStep, schedule } from './goals.js?v=17';
 import { guide } from './technique.js';
 import {
   report,
@@ -26,7 +28,7 @@ import {
   summarize,
   validDay,
 } from './journal.js?v=16';
-import { createWellness } from './wellness.js?v=161';
+import { createWellness } from './wellness.js?v=17';
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
   String(s ?? '').replace(
@@ -39,7 +41,12 @@ const dateText = (day) =>
 const fmt = (n) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(n);
 const gestures = setupGestures(document, localStorage);
 const view = $('#view');
-let { state, warning } = load(localStorage, today);
+const account = await connect(localStorage).catch(() => ({
+  storage: localStorage,
+  html: () =>
+    '<section class="panel"><h2>Локальный профиль</h2><p>Облачный вход недоступен. Открыта локальная версия.</p></section>',
+}));
+let { state, warning } = load(account.storage, today);
 state = { ...state, history: state.history.filter((w) => !w.sample) };
 let date = today,
   page = 'journal',
@@ -74,7 +81,7 @@ function notice(text) {
 function commit(next) {
   if (warning) throw Error(warning);
   try {
-    persist(localStorage, next);
+    persist(account.storage, next);
   } catch {
     throw Error('Не удалось сохранить данные в браузере. Проверь доступ к локальному хранилищу.');
   }
@@ -272,7 +279,7 @@ function hero(week) {
       ? 'Тренировок сегодня · ' + state.history.filter((w) => w.day === today).length
       : !hasProfile
         ? 'Настрой меню и тренировки под себя'
-        : (plan.sport ? (p.time || '18:00') + ' · ' : '') + plan.title;
+        : (plan.sport ? (plan.time || p.time || '18:00') + ' · ' : '') + plan.title;
   const days = Array.from({ length: 7 }, (_, i) => {
     const day = offsetDay(today, i - 6),
       count = state.history.filter((w) => w.day === day).length;
@@ -298,7 +305,7 @@ function journal() {
   const home = page === 'journal';
   const intro = home
     ? hero(week) + highlight() + wellness.dashboard(Boolean(state.drafts[today]?.exercises.length))
-    : `<div class="heading"><h1>Тренировка</h1></div>`;
+    : `<div class="heading"><h1>Тренировка</h1></div>${routineForm(wellness.data)}`;
   const form = ` <div class="workspace"><section class="panel" id="record"><div class="panel-title"><div><h2>Запись занятия</h2><p class="sub">Черновик сохраняется автоматически</p></div><span class="chip">${existing ? 'Сохранено · ' + state.history.filter((w) => w.day === date).length : 'Черновик'}</span></div>
  <div class="form-grid"><label>Дата<input id="date" type="date" value="${date}" max="${today}" required></label><label>Тип занятия<select id="kind">${kinds.map((k) => option(k, k, k === draft.kind)).join('')}</select></label></div>
  ${
@@ -346,7 +353,8 @@ function catalog() {
   return `<div class="heading"><p class="eyebrow">03 / КАТАЛОГ</p><h1>Упражнения</h1><p class="sub">${EXERCISES.length} упражнений, четыре формата записи.</p></div><div class="catalog-tools"><label>Поиск<input id="search" type="search" placeholder="Например, жим" value="${escape(search)}"></label><label>Категория<select id="group">${option('', 'Все категории', !group)}${groups.map((g) => option(g, g, group === g)).join('')}</select></label></div><div class="catalog-list" id="catalog-list">${catalogItems()}</div>`;
 }
 const wellness = createWellness({
-  storage: localStorage,
+  storage: account.storage,
+  account,
   today,
   render,
   notice,
@@ -449,6 +457,10 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   try {
+    if (b.dataset.account) {
+      account.action?.(b.dataset.account);
+      return;
+    }
     if (b.dataset.angle !== undefined) {
       turnAtlas(b.closest('.atlas'), b.dataset.angle);
       return;
@@ -488,8 +500,15 @@ document.addEventListener('click', (e) => {
       wellness.drink(a === 'drink' ? 1 : -1);
       return;
     }
-    if (a === 'today-food') {
-      wellness.resetMealDay();
+    if (a === 'routine') {
+      selectDay(today);
+      navigate('workout');
+      $('#routine').open = true;
+      $('#routine').scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (a === 'today-food' || a === 'food-week') {
+      wellness.resetMealDay(a === 'food-week');
       navigate('food');
       return;
     }
@@ -646,6 +665,12 @@ document.addEventListener('submit', (e) => {
   if (!form.dataset.form) return;
   e.preventDefault();
   try {
+    if (form.dataset.form === 'login') {
+      const values = Object.fromEntries(new FormData(form));
+      form.reset();
+      account.login?.(values);
+      return;
+    }
     if (form.dataset.form !== 'set') {
       wellness.submit(form, Object.fromEntries(new FormData(form)));
       return;

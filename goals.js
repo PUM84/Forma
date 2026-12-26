@@ -1,3 +1,4 @@
+import { planned, sports } from './planner.js?v=17';
 import { policy } from './bmi.js';
 import { offsetDay } from './journal.js?v=16';
 import { assessment, weightAt, isStrength } from './training.js?v=16';
@@ -48,26 +49,16 @@ export function validateGoal(v, day, old = {}) {
 }
 export function schedule(data, history, day) {
   const p = data.profile,
-    custom = data.plans?.[day],
+    custom = planned(data, day),
     done = history.findLast((w) => w.day === day);
   if (done) return { title: 'Тренировка завершена', done };
+  if (custom?.id === 'rest') return { title: 'День отдыха', note: 'По твоему расписанию.' };
   if (custom)
     return {
-      title:
-        {
-          strength: 'Силовая',
-          walk: 'Ходьба',
-          run: 'Бег',
-          swim: 'Плавание',
-          bike: 'Велосипед',
-          elliptical: 'Эллипс',
-          hike: 'Хайкинг',
-          rowing: 'Гребля',
-        }[custom.id] +
-        ' · ' +
-        custom.minutes +
-        ' мин',
+      title: sports[custom.id] + ' · ' + custom.minutes + ' мин',
       sport: custom.id,
+      time: custom.time,
+      note: 'По твоему расписанию.',
     };
   if (!assessment(data, day).allow)
     return { title: 'Свободный день', note: 'Проверь параметры в профиле для подбора нагрузки.' };
