@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="FORMA: тренировки, рацион и динамика веса. Гостевой режим и вход по приглашению." />
+    <meta name="description" content="FORMA: тренировки, рацион и динамика веса. Знакомство с приложением и личный дневник." />
     <meta name="theme-color" content="#78122b" />
     <meta
       http-equiv="Content-Security-Policy"
@@ -18,8 +18,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="stylesheet" href="./planner.css?v=172" />
     <link rel="stylesheet" href="./motion.css?v=161" />
+  <link rel="stylesheet" href="./entry.css?v=18" />
   </head>
-  <body>
+  <body class="locked">
+    <div id="entry"><noscript>Для запуска FORMA включи JavaScript.</noscript></div>
     <a class="skip" href="#main">К содержанию</a>
     <dialog id="drawer" aria-label="Навигация">
       <div class="split">
@@ -140,6 +142,6 @@
       <button id="close-detail" class="secondary wide">Закрыть</button>
     </dialog>
 
-    <script type="module" src="./app.js?v=172"></script>
+    <script type="module" src="./entry.js?v=18"></script>
   </body>
 </html>

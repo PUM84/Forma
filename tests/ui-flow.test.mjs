@@ -53,7 +53,7 @@ test('UI event handlers save, edit, complete and reload a workout using fake DOM
     });
   const view = () => node('#view').innerHTML;
   try {
-    await import('../app.js?mock=1');
+    (await import('../app.js?mock=1')).start({ storage: localStorage, signedIn: true, html: () => '' });
     assert.match(view(), /Твоя форма/);
     click({ nav: 'workout' });
     node('#exercise-select').value = 'press';
@@ -61,7 +61,7 @@ test('UI event handlers save, edit, complete and reload a workout using fake DOM
     assert.match(view(), /Жим штанги лёжа/);
     submit({ reps: '10', kg: '42', intensity: 'moderate' });
     assert.match(view(), /42 кг/);
-    await import('../app.js?mock=2');
+    (await import('../app.js?mock=2')).start({ storage: localStorage, signedIn: true, html: () => '' });
     click({ nav: 'workout' });
     assert.match(view(), /42 кг/);
     click({ action: 'edit-set', id: 'press', index: '0' });
@@ -73,7 +73,7 @@ test('UI event handlers save, edit, complete and reload a workout using fake DOM
     assert.equal(state.history.at(-1).exercises[0].sets[0].kg, 45);
     assert.ok(node('#detail').open);
     click({}, 'close-detail');
-    await import('../app.js?mock=3');
+    (await import('../app.js?mock=3')).start({ storage: localStorage, signedIn: true, html: () => '' });
     click({ nav: 'workout' });
     assert.match(view(), /Сохранено/);
     click({ nav: 'history' });

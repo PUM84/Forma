@@ -27,12 +27,7 @@ export async function exchange(client, uid, version, payload) {
   return data?.revision ?? null;
 }
 export async function connect(store, env = config) {
-  const guest = {
-    storage: store,
-    html: () =>
-      '<section id="account" class="panel"><h2>Профиль на устройстве</h2><p class="sub">Данные хранятся в этом браузере. Облачный вход пока не подключён.</p></section>',
-  };
-  if (!env) return guest;
+  if (!env) throw Error('Нет подключения');
   const { createClient } = await import('./vendor/supabase.js');
   const client = createClient(env.url, env.key, {
     auth: {
@@ -64,7 +59,7 @@ export async function connect(store, env = config) {
     if (busy) return;
     busy = true;
     try {
-      await fn();
+      return await fn();
     } catch {
       message(
         cache?.dirty
@@ -77,14 +72,31 @@ export async function connect(store, env = config) {
     }
   }
   const reload = () => location.reload();
-  async function login(form) {
-    await guard(async () => {
-      message('Проверяем доступ…');
-      const { data, error } = await client.auth.signInWithPassword({
+  async function login(form, signup = false) {
+    return guard(async () => {
+      message(signup ? 'Создаём аккаунт…' : 'Проверяем доступ…');
+      const credentials = {
         email: String(form.email).trim(),
         password: form.password,
-      });
+      };
+      const { data, error } = signup
+        ? await client.auth.signUp({
+            ...credentials,
+            options: { emailRedirectTo: new URL('./', location.href).href },
+          })
+        : await client.auth.signInWithPassword(credentials);
       if (error) {
+        const explanations = {
+          signup_disabled: 'Регистрация пока закрыта.',
+          email_not_confirmed: 'Подтверди почту по ссылке из письма.',
+          email_address_not_authorized: 'Отправка писем на этот адрес пока недоступна.',
+          user_already_exists: 'Если у тебя уже есть аккаунт, выбери «Войти».',
+          weak_password: 'Выбери более сложный пароль.',
+          email_address_invalid: 'Проверь адрес почты.',
+        };
+        if (Object.hasOwn(explanations, error.code)) return message(explanations[error.code]);
+        if (signup && error.status !== 429)
+          return message('Не удалось создать аккаунт. Проверь почту и повтори позже.');
         message(
           error.status === 429
             ? 'Слишком много попыток. Попробуй позже.'
@@ -93,6 +105,9 @@ export async function connect(store, env = config) {
               : 'Не удалось войти. Проверь адрес и пароль.',
         );
         return;
+      }
+      if (signup && !data.session) {
+        return 'check-email';
       }
       try {
         const id = data.user.id;
@@ -104,7 +119,7 @@ export async function connect(store, env = config) {
         if (err) throw err;
         if (!member) {
           await client.auth.signOut({ scope: 'local' });
-          message('Доступ пока не открыт. Обратись к разработчику.');
+          message('Вход подтверждён, но дневник пока недоступен. Попробуй позже.');
           return;
         }
         const row = await remote(id);
@@ -134,17 +149,7 @@ export async function connect(store, env = config) {
     if (error) throw error;
     return data;
   }
-  if (!uid)
-    return {
-      storage: store,
-      login,
-      html: () => `<section class="panel" id="account"><h2>Вход по приглашению</h2>
- <p class="sub">Гостевые записи остаются в браузере. После входа профиль, вес, питание и тренировки синхронизируются через Supabase.</p>
- <form data-form="login" method="post"><label>Электронная почта<input type="email" name="email" autocomplete="username" required></label>
- <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
- <label class="choice"><input type="checkbox" name="copy">Скопировать гостевой дневник, если облако пустое</label>
- <button class="primary">Войти</button></form>${notice()}</section>`,
-    };
+  if (!uid) return { login };
   const persist = (next) => {
     sessionStorage.setItem(cacheKey, JSON.stringify(next));
     cache = next;

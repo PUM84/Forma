@@ -1,4 +1,3 @@
-import { connect } from './cloud.js?v=172';
 import { routineForm } from './planner.js?v=17';
 import { setupGestures } from './gestures.js?v=161';
 import { anatomy, focusMuscle, turnAtlas } from './anatomy.js?v=16';
@@ -29,6 +28,7 @@ import {
   validDay,
 } from './journal.js?v=16';
 import { createWellness } from './wellness.js?v=17';
+export function start(account) {
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
   String(s ?? '').replace(
@@ -41,11 +41,6 @@ const dateText = (day) =>
 const fmt = (n) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(n);
 const gestures = setupGestures(document, localStorage);
 const view = $('#view');
-const account = await connect(localStorage).catch(() => ({
-  storage: localStorage,
-  html: () =>
-    '<section class="panel"><h2>Локальный профиль</h2><p>Облачный вход недоступен. Открыта локальная версия.</p></section>',
-}));
 let { state, warning } = load(account.storage, today);
 state = { ...state, history: state.history.filter((w) => !w.sample) };
 let date = today,
@@ -680,12 +675,6 @@ document.addEventListener('submit', (e) => {
   if (!form.dataset.form) return;
   e.preventDefault();
   try {
-    if (form.dataset.form === 'login') {
-      const values = Object.fromEntries(new FormData(form));
-      form.elements.password.value = '';
-      account.login?.(values);
-      return;
-    }
     if (form.dataset.form !== 'set') {
       wellness.submit(form, Object.fromEntries(new FormData(form)));
       return;
@@ -795,3 +784,4 @@ document.addEventListener('visibilitychange', newDay);
 window.setInterval?.(newDay, 30000);
 render();
 if (warning) notice(warning);
+}
