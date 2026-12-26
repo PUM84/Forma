@@ -41,7 +41,7 @@ let page,
   busy = false,
   touch;
 const cloud = () =>
-  (client ??= import('./cloud.js?v=181')
+  (client ??= import('./cloud.js?v=183')
     .then((m) => m.connect(localStorage))
     .catch((e) => {
       client = null;
@@ -211,7 +211,7 @@ async function boot() {
     if (sessionStorage.getItem('forma-auth')) {
       const account = await cloud();
       if (account.signedIn) {
-        const { start } = await import('./app.js?v=181');
+        const { start } = await import('./app.js?v=183');
         document.body.classList.remove('locked');
         start(account);
         root.remove();

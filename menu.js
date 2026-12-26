@@ -16,11 +16,15 @@ export const bans = {
 export function eligible(prefs) {
   if (!prefs) return [];
   const excluded = new Set([...prefs.excluded, ...prefs.groups.flatMap((g) => bans[g]?.split(' ') || [])]);
-  return RECIPES.filter((r) => Object.keys(r.items).every((id) => !excluded.has(id)));
+  const blocked = new Set(prefs.dislikedDishes || []);
+  return RECIPES.filter((r) => !blocked.has(r.id) && Object.keys(r.items).every((id) => !excluded.has(id)));
 }
-export function preferences(groups, excluded, favorites) {
+export function preferences(groups, excluded, favorites, likedDishes = [], dislikedDishes = []) {
+  const recipes = new Set(RECIPES.map((r) => r.id));
   const ids = FOODS.map((f) => f.id);
   return {
+    likedDishes: likedDishes.filter((id) => recipes.has(id) && !dislikedDishes.includes(id)),
+    dislikedDishes: dislikedDishes.filter((id) => recipes.has(id)),
     groups: groups.filter((g) => Object.hasOwn(bans, g)),
     excluded: excluded.filter((id) => ids.includes(id)),
     favorites: favorites.filter((id) => ids.includes(id) && !excluded.includes(id)),
@@ -68,7 +72,18 @@ export function dailyMenu(prefs, day, goal, target, nutrition, shift = 0, sizes 
         const rotation = Math.sin(
           (ordinal + 1) * 0.719 + (index + 1) * 8.23 + Number(r.id.replace(/.*?(\d+)$/, '$1')) * 43.91,
         );
-        return { r, n, repeats, score: rotation * 0.32 + focus + fit + proteinGap * 3 - liked * 0.45 };
+        return {
+          r,
+          n,
+          repeats,
+          score:
+            rotation * 0.32 +
+            focus +
+            fit +
+            proteinGap * 3 -
+            liked * 0.45 -
+            (prefs.likedDishes?.includes(r.id) ? 0.8 : 0),
+        };
       })
       .sort((a, b) => a.score - b.score);
     if (!pool.length) return { slot };

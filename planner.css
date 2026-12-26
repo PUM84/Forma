@@ -356,3 +356,96 @@
 .week-dish details[open] summary::before {
   content: '−';
 }
+.taste-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+.taste-open span {
+  font-size: 23px;
+  line-height: 1;
+}
+.taste-tools,
+.taste-types,
+.taste-row,
+.taste-save {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.taste-tools {
+  grid-template-columns: minmax(0, 1fr) minmax(126px, 32%);
+}
+.taste-tools > label,
+.taste-tools select,
+.taste-tools input,
+.taste-row select {
+  min-width: 0;
+  width: 100%;
+}
+.taste-types button[aria-pressed='true'] {
+  background: var(--brand);
+  color: var(--panel);
+}
+.taste-items {
+  max-height: 42svh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.taste-row[hidden] {
+  display: none;
+}
+.taste-row {
+  grid-template-columns: minmax(0, 1fr) 145px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.taste-row span:first-letter {
+  text-transform: uppercase;
+}
+.taste-row small {
+  display: block;
+  color: var(--muted);
+}
+.taste-row[data-status='yes'] select {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.taste-row.restricted span:after {
+  content: 'Исключено по составу';
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.taste-row.restricted[data-kind='food'] span:after {
+  content: 'Исключено группой';
+}
+.taste-save {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  grid-template-columns: 1fr auto;
+  z-index: 2;
+}
+@media (max-width: 480px) {
+  .taste-tools {
+    grid-template-columns: 1fr;
+  }
+  .taste-row {
+    grid-template-columns: minmax(0, 1fr) 133px;
+    font-size: 14px;
+  }
+  .taste-row select {
+    padding: 8px 3px;
+    font-size: 16px;
+  }
+  .taste-save {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}

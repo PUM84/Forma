@@ -9,14 +9,14 @@ import {
   swapControl,
   foodTabs,
   weekView,
-} from './planner.js?v=17';
+} from './planner.js?v=183';
 import { offsetDay } from './journal.js?v=181';
 import { normalizeProfile } from './bmi.js';
 import { validateGoal, progress, schedule } from './goals.js?v=17';
 import { FOODS, RECIPES } from './food-data.js';
 import { isoDay, validDay } from './journal.js?v=181';
 export const WELLNESS_KEY = 'forma-local-wellness-v1';
-import { slots, bans, eligible, preferences, dailyMenu } from './menu.js?v=16';
+import { slots, bans, eligible, preferences, dailyMenu } from './menu.js?v=183';
 import { assessment, sessionPlan, weightAt, workoutEnergy, energy } from './training.js?v=16';
 import { BY_ID } from './exercises.js';
 const foodMap = new Map(FOODS.map((f) => [f.id, f]));
@@ -147,7 +147,17 @@ export function readWellness(storage) {
       ...(s.water ? { water: s.water } : {}),
       weights: s.weights,
       meals: s.meals,
-      ...(pref ? { prefs: preferences(pref.groups, pref.excluded, pref.favorites) } : {}),
+      ...(pref
+        ? {
+            prefs: preferences(
+              pref.groups,
+              pref.excluded,
+              pref.favorites,
+              pref.likedDishes,
+              pref.dislikedDishes,
+            ),
+          }
+        : {}),
       ...(s.menus ? { menus: s.menus } : {}),
       ...(s.routine ? { routine: s.routine, routineFrom: s.routineFrom } : {}),
       ...(s.shop ? { shop: s.shop } : {}),
@@ -203,34 +213,90 @@ export function createWellness({ storage, today, render, notice, history, accoun
         '',
       )}</div>${found.length > limit ? '<button class="secondary wide more" data-action="more-food">Показать ещё</button>' : ''}`;
   }
+  const tastesButton =
+    '<button type="button" class="secondary wide taste-open" data-action="prefs">Изменить предпочтения <span aria-hidden="true">›</span></button>';
   function survey() {
-    const p = state.prefs || { groups: [], excluded: [], favorites: [] };
-    const check = (key, id, label) =>
-      `<label class="choice"><input type="checkbox" name="${key}" value="${esc(id)}" ${p[key].includes(id) ? 'checked' : ''}>${esc(label)}</label>`;
+    const p = state.prefs || preferences([], [], []);
+    const rows = (items, kind, likes, dislikes) =>
+      items
+        .map(({ id, name, slot }) => {
+          const value = dislikes.includes(id) ? 'no' : likes.includes(id) ? 'yes' : '';
+          return `<label class="taste-row" data-kind="${kind}" data-title="${esc(name)}">
+        <span>${slot ? '<small>' + slots[slot] + '</small>' : ''}${esc(name)}</span>
+        <select name="${kind}:${id}">${[
+          ['', 'Нейтрально'],
+          ['yes', 'Люблю'],
+          ['no', 'Исключить'],
+        ]
+          .map(([v, t]) => `<option value="${v}" ${value === v ? 'selected' : ''}>${t}</option>`)
+          .join('')}</select>
+      </label>`;
+        })
+        .join('');
     return (
       heading(
         '04 / ПИТАНИЕ',
-        'Что ты ешь?',
-        'Выбери продукты один раз. Ответы можно изменить в любой день.',
+        state.prefs ? 'Мои предпочтения' : 'Что ты ешь?',
+        'Любимые продукты и блюда чаще попадают в новые меню. Исключения всегда важнее.',
       ) +
-      `
- <form data-form="survey" class="panel stack-form">
- <h2>Что исключить из меню?</h2>
- <p class="sub">Отметь всё, что не ешь. Если ограничений нет, оставь список пустым. Исключения важнее любимых продуктов.</p>
- <div class="choices">${Object.keys(bans)
-   .map((k) => check('groups', k, k))
-   .join('')}</div>
- <details><summary>Исключить отдельные продукты</summary><div class="choices">${FOODS.map((f) => check('excluded', f.id, f.name)).join('')}</div></details>
- <details open><summary>Что любишь?</summary><div class="choices">${FOODS.slice(0, 15)
-   .map((f) => check('favorites', f.id, f.name))
-   .join('')}</div>
- <details><summary>Все остальные продукты</summary><div class="choices">${FOODS.slice(15)
-   .map((f) => check('favorites', f.id, f.name))
-   .join('')}</div></details></details>
- <p class="callout">Фильтр проверяет только перечисленные ингредиенты. При аллергии проверь состав, следы аллергенов на упаковке и условия приготовления.</p>
- <button class="primary">Сохранить и подобрать блюда</button>${state.prefs ? '<button type="button" class="secondary" data-action="cancel-prefs">Отмена</button>' : ''}</form>`
+      `<form data-form="survey" class="panel stack-form">
+      <details ${state.prefs ? '' : 'open'}><summary>Исключить группы продуктов · <span id="group-count">${p.groups.length}</span></summary>
+      <p class="sub">Отметь группы, которые нужно полностью убрать из меню.</p>
+      <div class="choices">${Object.keys(bans)
+        .map(
+          (k) =>
+            `<label class="choice"><input type="checkbox" name="groups" value="${esc(k)}" ${p.groups.includes(k) ? 'checked' : ''}>${esc(k)}</label>`,
+        )
+        .join('')}</div></details>
+      <div class="taste-tools">
+        <label>Продукты и блюда<input type="search" id="taste-search" placeholder="Например, гречка" autocomplete="off"></label>
+        <label>Показать<select id="taste-filter"><option value="">Все</option><option value="yes">Любимые</option><option value="no">Исключённые</option></select></label>
+      </div>
+      <div class="taste-types">${['Продукты', 'Блюда'].map((t, i) => `<button type="button" class="secondary" data-action="taste-tab" data-id="${i ? 'dish' : 'food'}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
+      <p class="sub" id="taste-count" role="status"></p>
+      <div class="taste-items">${rows(FOODS, 'food', p.favorites, p.excluded)}${rows(RECIPES, 'dish', p.likedDishes, p.dislikedDishes)}</div>
+      <p class="sub">Чтобы вернуть продукт, выбери «Нейтрально» или «Люблю». Если исключена вся группа, сними отметку выше. При аллергии проверяй состав и возможные следы аллергенов.</p>
+      <div class="taste-save"><button class="primary wide">${state.prefs ? 'Сохранить изменения' : 'Сохранить и подобрать блюда'}</button>
+      ${state.prefs ? '<button type="button" class="text-btn" data-action="cancel-prefs">Отмена</button>' : ''}</div></form>`
     );
   }
+  function filterTastes(form, reset = true) {
+    const normalize = (s) => s.trim().toLowerCase().replaceAll('ё', 'е');
+    const query = normalize(form.querySelector('#taste-search').value);
+    const filter = form.querySelector('#taste-filter').value;
+    const kind = form.querySelector('[data-action="taste-tab"][aria-pressed="true"]').dataset.id;
+    const groups = [...form.querySelectorAll('[name="groups"]:checked')].map((x) => x.value);
+    form.querySelector('#group-count').textContent = groups.length;
+    const blocked = new Set(groups.flatMap((g) => bans[g].split(' ')));
+    const excluded = new Set(blocked);
+    const rows = [...form.querySelectorAll('.taste-row')];
+    for (const row of rows) {
+      const select = row.querySelector('select');
+      if (row.dataset.kind === 'food' && select.value === 'no') excluded.add(select.name.split(':')[1]);
+    }
+    let count = 0;
+    for (const row of rows) {
+      const select = row.querySelector('select');
+      const id = select.name.split(':')[1];
+      const restricted =
+        row.dataset.kind === 'food'
+          ? blocked.has(id)
+          : Object.keys(recipes.get(id).items).some((key) => excluded.has(key));
+      const status = restricted ? 'no' : select.value;
+      row.hidden =
+        row.dataset.kind !== kind ||
+        !normalize(row.dataset.title).includes(query) ||
+        (!!filter && filter !== status);
+      if (!row.hidden) count++;
+      row.dataset.status = status;
+      row.classList.toggle('restricted', restricted);
+    }
+    form.querySelector('#taste-count').textContent = count
+      ? 'Найдено · ' + count
+      : 'Ничего не найдено. Измени поиск или фильтр.';
+    if (reset) form.querySelector('.taste-items').scrollTop = 0;
+  }
+
   function water() {
     const n = state.water?.[today] || 0;
     return `<div class="split"><h2>Вода</h2><strong aria-live="polite">${fmt(n * 250)} мл</strong></div>
@@ -374,7 +440,7 @@ export function createWellness({ storage, today, render, notice, history, accoun
     const total = mealTotals(ideas.filter((i) => i.recipe).map((i) => i.macros));
     const incomplete =
       ideas.some((i) => !i.recipe) || (target && Math.abs(total.kcal - target) > target * 0.1);
-    return `<section class="panel"><div class="panel-title"><h2>${w ? 'День тренировки' : plan ? 'Тренировка в плане' : 'Нагрузка за день'}</h2><button class="text-btn" data-action="prefs">Предпочтения</button></div>
+    return `<section class="panel"><div class="panel-title"><h2>${w ? 'День тренировки' : plan ? 'Тренировка в плане' : 'Нагрузка за день'}</h2></div>
  ${
    w
      ? `<p class="sub">Занятий за день · ${info.sessions}. ${info.counted < info.sessions ? 'С оценкой расхода · ' + info.counted + '. Для расчёта нужны вес на эту дату и длительность нагрузки.' : ''}</p>`
@@ -415,6 +481,7 @@ export function createWellness({ storage, today, render, notice, history, accoun
           tab === 'week' ? 'Меню на неделю' : 'Покупки',
           'Семь дней с выбранной даты.',
         ) +
+        tastesButton +
         foodTabs(tab) +
         weekView(weekData())
       );
@@ -427,6 +494,7 @@ export function createWellness({ storage, today, render, notice, history, accoun
         'Твой рацион',
         'Рацион на выбранную дату. Добавляй в дневник только то, что съешь.',
       ) +
+      tastesButton +
       foodTabs(tab) +
       `<div class="panel wellness-top"><div><label>День<input type="date" id="meal-day" max="${today}" value="${mealDay}"></label><p class="sub">КБЖУ ориентировочные. Порция соответствует указанному составу, проверяй аллергены и упаковку.</p></div><div class="nutrition-total"><small>Энергия за день</small><strong>${fmt(t.kcal)} <span>ккал</span></strong>${info.target ? `<small>Ориентир · ${fmt(info.target)} ккал</small>` : ''}</div></div><div class="metrics macro-metrics">${[
         ['Белки', 'p'],
@@ -624,11 +692,36 @@ export function createWellness({ storage, today, render, notice, history, accoun
       }
       if (form.dataset.form === 'survey') {
         const data = new FormData(form);
-        edits.clear();
-        save({
-          ...state,
-          prefs: preferences(data.getAll('groups'), data.getAll('excluded'), data.getAll('favorites')),
-        });
+        const ids = (kind, status) =>
+          [...data]
+            .filter(([key, v]) => key.startsWith(kind + ':') && v === status)
+            .map(([key]) => key.split(':')[1]);
+        const prefs = preferences(
+          data.getAll('groups'),
+          ids('food', 'no'),
+          ids('food', 'yes'),
+          ids('dish', 'yes'),
+          ids('dish', 'no'),
+        );
+        save({ ...state, prefs });
+        for (const [d, items] of edits) {
+          const info = dayInfo(d),
+            draft = snapshot(items);
+          edits.set(
+            d,
+            dailyMenu(
+              prefs,
+              d,
+              info.check.mode,
+              info.target,
+              recipeNutrition,
+              0,
+              draft.sizes,
+              draft.selected,
+            ),
+          );
+        }
+        if (tab === 'shop' && !weekData().ready) tab = 'week';
         editing = false;
 
         render();
@@ -703,6 +796,14 @@ export function createWellness({ storage, today, render, notice, history, accoun
       return true;
     },
     action(a, id) {
+      if (a === 'taste-tab') {
+        const form = document.querySelector('[data-form="survey"]');
+        form
+          .querySelectorAll('[data-action="taste-tab"]')
+          .forEach((btn) => btn.setAttribute('aria-pressed', btn.dataset.id === id));
+        filterTastes(form);
+        return true;
+      }
       if (a === 'food-tab') {
         tab = id;
         showFood();
@@ -785,7 +886,12 @@ export function createWellness({ storage, today, render, notice, history, accoun
       notice('Запись удалена');
       return true;
     },
+    filterTastes,
     change(el) {
+      if (el.form?.dataset.form === 'survey') {
+        filterTastes(el.form, el.id === 'taste-filter');
+        return true;
+      }
       if (el.dataset?.weekday !== undefined) {
         const field = el.closest('.routine-day').querySelector('fieldset');
         field.hidden = field.disabled = !el.value || el.value === 'rest';
@@ -871,6 +977,10 @@ export function createWellness({ storage, today, render, notice, history, accoun
       return false;
     },
     input(el) {
+      if (el.id === 'taste-search') {
+        filterTastes(el.form);
+        return true;
+      }
       if (el.form?.dataset.form === 'basics') {
         const step = document.querySelector('#goal-step');
         step.innerHTML = '<p class="callout">Сохрани данные, чтобы обновить список целей.</p>';

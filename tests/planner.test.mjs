@@ -95,3 +95,40 @@ test('синхронизация отклоняет повреждённый д�
   assert.equal(await exchange({ from: () => q }, 'user', 3, payload), null);
   assert.deepEqual(filters, { user_id: 'user', revision: 3 });
 });
+
+test('Гречку можно вернуть в любимые, оставив отдельное блюдо исключённым', () => {
+  const without = preferences([], ['buckwheat'], []);
+  assert.ok(eligible(without).every((r) => !r.items.buckwheat));
+  const options = eligible(prefs).filter((r) => r.items.buckwheat);
+  const id = options[0].id;
+  const next = preferences([], [], ['buckwheat'], [id], [id]);
+  assert.ok(!next.likedDishes.includes(id));
+  assert.ok(eligible(next).some((r) => r.items.buckwheat));
+  assert.ok(!eligible(next).some((r) => r.id === id));
+  const restored = preferences([], [], [], [id]);
+  assert.ok(eligible(restored).some((r) => r.id === id));
+});
+
+test('Исключения важнее любимых блюд и прежнего выбора на неделю', () => {
+  const blocked = Object.keys(week[0][0].recipe.items)[0];
+  const next = preferences([], [blocked], [], [week[0][0].recipe.id]);
+  const days = week.map((items, i) => {
+    const saved = snapshot(items);
+    const fresh = dailyMenu(
+      next,
+      dates(start)[i],
+      'keep',
+      2200,
+      recipeNutrition,
+      0,
+      saved.sizes,
+      saved.selected,
+    );
+    items.forEach((x, j) => {
+      if (!(blocked in x.recipe.items)) assert.equal(fresh[j].recipe.id, x.recipe.id);
+    });
+    return fresh;
+  });
+  assert.ok(!groceries(days).some((x) => x.id === blocked));
+  assert.ok(days[0][0].recipe.id !== week[0][0].recipe.id);
+});

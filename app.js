@@ -1,4 +1,4 @@
-import { routineForm } from './planner.js?v=17';
+import { routineForm } from './planner.js?v=183';
 import { setupGestures } from './gestures.js?v=161';
 import { anatomy, focusMuscle, turnAtlas } from './anatomy.js?v=16';
 import { progress, nextStep, schedule } from './goals.js?v=17';
@@ -27,7 +27,7 @@ import {
   summarize,
   validDay,
 } from './journal.js?v=181';
-import { createWellness } from './wellness.js?v=181';
+import { createWellness } from './wellness.js?v=183';
 export function start(account) {
 const $ = (q) => document.querySelector(q);
 const escape = (s) =>
@@ -394,6 +394,8 @@ function render() {
       : page === 'catalog'
         ? catalog()
         : wellness.render(page);
+  const survey = view.querySelector('[data-form="survey"]');
+  if (survey) wellness.filterTastes(survey);
   if (page === 'profile') $('#allow-zoom').checked = gestures.allowed;
   if (observeAtlas) {
     const atlas = view.querySelector('.atlas');

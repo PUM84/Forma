@@ -1,6 +1,6 @@
 import { FOODS } from './food-data.js';
 import { offsetDay } from './journal.js?v=181';
-import { slots, eligible } from './menu.js?v=16';
+import { slots, eligible } from './menu.js?v=183';
 
 export const sports = {
   strength: 'Силовая',

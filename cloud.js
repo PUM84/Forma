@@ -1,6 +1,6 @@
 import config from './cloud-settings.js?v=172';
 import { KEY, load } from './journal.js?v=181';
-import { WELLNESS_KEY, readWellness } from './wellness.js?v=181';
+import { WELLNESS_KEY, readWellness } from './wellness.js?v=183';
 const keys = [KEY, WELLNESS_KEY];
 
 export function validateData(payload) {
